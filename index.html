@@ -37,6 +37,46 @@
       <div style="text-align:center;margin-top:12px"><button class="text-btn" id="forgotPassword">Forgot password?</button></div>
       <div id="loginMessage" class="message" aria-live="polite"></div>
       <div class="notice"><b>Access controlled:</b> Admins create Area Manager and Store accounts. Contact your administrator if you do not have login details.</div>
+      <details style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+        <summary style="cursor:pointer;color:var(--blue);font-weight:700;font-size:12px">One-time Firebase setup (administrator)</summary>
+        <div class="help" style="margin-top:12px">
+          <b>1. Enable sign-in:</b> In Firebase Console, open Authentication → Sign-in method and enable Email/Password.<br><br>
+          <b>2. Create the first administrator:</b> Authentication → Users → Add user. Create the Admin email and a password of at least 6 characters, then copy that user's UID.<br><br>
+          <b>3. Add the Admin profile:</b> In Realtime Database → Data, create <code>users/PASTE_ADMIN_UID</code> with this profile (replace the UID and email):
+          <pre style="white-space:pre-wrap;overflow:auto;background:#f4f7fb;padding:10px;border-radius:8px;font-size:11px">{
+  "email": "opsadinn@sasco.com.sa",
+  "fullName": "SASCO Administrator",
+  "username": "admin",
+  "role": "Admin",
+  "active": true,
+  "area": "",
+  "storeCode": ""
+}</pre>
+          <b>4. Publish these Realtime Database Rules:</b> Firebase Console → Realtime Database → Rules. Copy the complete JSON below and click Publish.
+          <pre style="white-space:pre-wrap;overflow:auto;max-height:320px;background:#f4f7fb;padding:10px;border-radius:8px;font-size:10px">{
+  "rules": {
+    "users": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true))",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true"
+      }
+    },
+    "submissions": {
+      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true))",
+        "$submissionId": {
+          ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && ((root.child('users').child(auth.uid).child('role').val() === 'Admin') || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))"
+        }
+      }
+    }
+  }
+}</pre>
+          <b>5. Check the database URL:</b> The code uses <code>https://sascohealthcard-default-rtdb.europe-west1.firebasedatabase.app</code>. This matches the URL shown in your Firebase Realtime Database page.<br><br>
+          <b>Important:</b> GitHub Pages hosts this HTML file, but it cannot publish Firebase security rules. The rules above are included here so you only need one file in GitHub; publish them once in Firebase Console.
+        </div>
+      </details>
     </div>
   </section>
 
@@ -117,16 +157,14 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module">
-    import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
     import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword, deleteUser } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
     import { getDatabase, ref, get, set, push, onValue, update } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
 
-    // Firebase project details supplied for SASCO Health Card.
-    // Confirm databaseURL in Firebase Console > Realtime Database. Replace it if your console shows a different URL.
     const firebaseConfig = {
-      apiKey: 'AIzaSyDWRj3S3GUM-9zqCal4COE0Kd-LQRYlcLCU',
+      apiKey: 'AIzaSyDWRjS3GUM-9zqCal4COE0Kd-LQRYlcLCU',
       authDomain: 'sascohealthcard.firebaseapp.com',
-      databaseURL: 'https://sascohealthcard-default-rtdb.firebaseio.com',
+      databaseURL: 'https://sascohealthcard-default-rtdb.europe-west1.firebasedatabase.app',
       projectId: 'sascohealthcard',
       storageBucket: 'sascohealthcard.firebasestorage.app',
       messagingSenderId: '1098015432641',
@@ -137,6 +175,7 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
+
     let currentUser = null;
     let currentProfile = null;
     let usersCache = {};
@@ -154,15 +193,48 @@
     const fmtDate = value => { try { return new Date(value).toLocaleString(); } catch { return String(value || ''); } };
 
     function toast(message, type='ok') {
-      const el = $('toast'); el.textContent = message; el.className = 'toast ' + (type === 'error' ? 'error' : 'ok');
-      clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.add('hidden'), 4200);
+      const el = $('toast');
+      el.textContent = message;
+      el.className = 'toast ' + (type === 'error' ? 'error' : 'ok');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.add('hidden'), 4200);
     }
-    function setMessage(id, message, type='') { const el = $(id); if (!el) return; el.textContent = message || ''; el.className = 'message ' + type; }
-    function setBusy(button, busy, label) { if (!button) return; button.disabled = busy; if (busy) { button.dataset.oldText = button.textContent; button.textContent = label || 'Please wait…'; } else if (button.dataset.oldText) { button.textContent = button.dataset.oldText; delete button.dataset.oldText; } }
-    function showView(isLoggedIn) { $('loginView').classList.toggle('hidden', isLoggedIn); $('appView').classList.toggle('hidden', !isLoggedIn); }
-    function isAdmin() { return !!currentProfile && currentProfile.role === ADMIN && currentProfile.active === true; }
-    function clean(value) { return String(value ?? '').trim(); }
-    function profileLabel() { return currentProfile?.fullName || currentProfile?.username || currentUser?.email || 'User'; }
+
+    function setMessage(id, message, type='') {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = message || '';
+      el.className = 'message ' + type;
+    }
+
+    function setBusy(button, busy, label) {
+      if (!button) return;
+      button.disabled = busy;
+      if (busy) {
+        button.dataset.oldText = button.textContent;
+        button.textContent = label || 'Please wait…';
+      } else if (button.dataset.oldText) {
+        button.textContent = button.dataset.oldText;
+        delete button.dataset.oldText;
+      }
+    }
+
+    function showView(isLoggedIn) {
+      $('loginView').classList.toggle('hidden', isLoggedIn);
+      $('appView').classList.toggle('hidden', !isLoggedIn);
+    }
+
+    function isAdmin() {
+      return !!currentProfile && currentProfile.role === ADMIN && currentProfile.active === true;
+    }
+
+    function clean(value) {
+      return String(value ?? '').trim();
+    }
+
+    function profileLabel() {
+      return currentProfile?.fullName || currentProfile?.username || currentUser?.email || 'User';
+    }
 
     function showTab(tab) {
       activeTab = tab;
@@ -199,10 +271,18 @@
         $('allSubmissionsTab').classList.toggle('hidden', !isAdmin());
         $('usersTab').classList.toggle('hidden', !isAdmin());
         $('statOneLabel').textContent = isAdmin() ? 'Total submissions' : 'My submissions';
-        if (currentProfile.role === 'Store' && currentProfile.storeCode) { $('storeCode').value = currentProfile.storeCode; $('storeCode').readOnly = true; }
-        else { $('storeCode').readOnly = false; }
-        if (currentProfile.role === 'Store' && currentProfile.storeName) { $('storeName').value = currentProfile.storeName; $('storeName').readOnly = true; }
-        else { $('storeName').readOnly = false; }
+        if (currentProfile.role === 'Store' && currentProfile.storeCode) {
+          $('storeCode').value = currentProfile.storeCode;
+          $('storeCode').readOnly = true;
+        } else {
+          $('storeCode').readOnly = false;
+        }
+        if (currentProfile.role === 'Store' && currentProfile.storeName) {
+          $('storeName').value = currentProfile.storeName;
+          $('storeName').readOnly = true;
+        } else {
+          $('storeName').readOnly = false;
+        }
         showView(true);
         listenData();
         showTab('new');
@@ -227,7 +307,9 @@
         const val = snap.val() || {};
         let list = [];
         if (isAdmin()) {
-          Object.entries(val).forEach(([uid, records]) => Object.entries(records || {}).forEach(([id, record]) => list.push({...record, id, ownerUid:uid})));
+          Object.entries(val).forEach(([uid, records]) => {
+            Object.entries(records || {}).forEach(([id, record]) => list.push({...record, id, ownerUid:uid}));
+          });
         } else {
           Object.entries(val).forEach(([id, record]) => list.push({...record, id, ownerUid:currentUser.uid}));
         }
@@ -247,7 +329,10 @@
     function addItemRow(item={}) {
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><input class="barcode" maxlength="60" placeholder="Barcode" value="${escapeHtml(item.barcode || '')}" required></td><td><input class="desc" maxlength="180" placeholder="Item description" value="${escapeHtml(item.description || '')}" required></td><td><input class="qty" type="number" min="1" step="1" placeholder="Qty" value="${escapeHtml(item.qty ?? '')}" required></td><td><input class="date" type="date" value="${escapeHtml(item.expiryDate || '')}" required></td><td><button type="button" class="mini red remove-row">Remove</button></td>`;
-      tr.querySelector('.remove-row').addEventListener('click', () => { tr.remove(); if (!$('itemRows').children.length) addItemRow(); });
+      tr.querySelector('.remove-row').addEventListener('click', () => {
+        tr.remove();
+        if (!$('itemRows').children.length) addItemRow();
+      });
       $('itemRows').appendChild(tr);
     }
 
@@ -263,15 +348,26 @@
     async function saveSubmission(event) {
       event.preventDefault();
       if (!currentUser || !currentProfile?.active) return;
+
       const items = getItemRows();
       if (!items.length || items.some(x => !x.barcode || !x.description || !Number.isInteger(x.qty) || x.qty <= 0 || !x.expiryDate)) {
-        setMessage('submitMessage', 'Complete every item row. Quantity must be a whole number greater than zero.', 'error'); return;
+        setMessage('submitMessage', 'Complete every item row. Quantity must be a whole number greater than zero.', 'error');
+        return;
       }
+
       const storeCode = clean($('storeCode').value);
       const storeName = clean($('storeName').value);
       const category = $('category').value;
-      if (!storeCode || !storeName || !CATEGORIES.includes(category)) { setMessage('submitMessage', 'Enter Store Code, Store Name and select a valid category.', 'error'); return; }
-      const btn = $('submitButton'); setBusy(btn, true, 'Saving to Firebase…'); setMessage('submitMessage', '');
+
+      if (!storeCode || !storeName || !CATEGORIES.includes(category)) {
+        setMessage('submitMessage', 'Enter Store Code, Store Name and select a valid category.', 'error');
+        return;
+      }
+
+      const btn = $('submitButton');
+      setBusy(btn, true, 'Saving to Firebase…');
+      setMessage('submitMessage', '');
+
       const now = Date.now();
       const record = {
         uid: currentUser.uid,
@@ -287,41 +383,81 @@
         createdAt: new Date(now).toISOString(),
         status: 'Submitted'
       };
+
       try {
         const newRef = push(ref(db, 'submissions/' + currentUser.uid));
         await set(newRef, record);
         $('submissionForm').reset();
         $('itemRows').innerHTML = '';
         addItemRow();
-        if (currentProfile.role === 'Store' && currentProfile.storeCode) { $('storeCode').value = currentProfile.storeCode; $('storeCode').readOnly = true; }
-        if (currentProfile.role === 'Store' && currentProfile.storeName) { $('storeName').value = currentProfile.storeName; $('storeName').readOnly = true; }
+
+        if (currentProfile.role === 'Store' && currentProfile.storeCode) {
+          $('storeCode').value = currentProfile.storeCode;
+          $('storeCode').readOnly = true;
+        }
+        if (currentProfile.role === 'Store' && currentProfile.storeName) {
+          $('storeName').value = currentProfile.storeName;
+          $('storeName').readOnly = true;
+        }
+
         setMessage('submitMessage', 'Submission saved successfully to Firebase.', 'ok');
         toast('Submission saved successfully.');
       } catch (err) {
         setMessage('submitMessage', firebaseError(err), 'error');
-      } finally { setBusy(btn, false); }
+      } finally {
+        setBusy(btn, false);
+      }
     }
 
     function renderSubmissionTable(records, container, adminView=false) {
-      if (!records.length) { container.innerHTML = '<div class="empty">No submissions found.</div>'; return; }
-      const rows = records.map(s => `<tr><td><strong>${escapeHtml(s.storeCode || '')}</strong><div class="muted">${escapeHtml(s.storeName || '')}</div></td><td>${escapeHtml(s.category || '')}</td><td>${escapeHtml(s.itemCount ?? s.items?.length ?? 0)}</td>${adminView ? `<td>${escapeHtml(s.submittedBy || '')}<div class="muted">${escapeHtml(s.submittedByEmail || '')}</div></td>` : ''}<td>${escapeHtml(fmtDate(s.createdAt || s.createdAtMs))}</td><td><span class="tag active">${escapeHtml(s.status || 'Submitted')}</span></td><td><button class="mini" data-view="${escapeHtml(s.ownerUid + '/' + s.id)}">View</button></td></tr>`).join('');
-      container.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Store</th><th>Category</th><th>Items</th>${adminView ? '<th>Submitted by</th>' : ''}<th>Submitted at</th><th>Status</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      if (!records.length) {
+        container.innerHTML = '<div class="empty">No submissions found.</div>';
+        return;
+      }
+
+      const rows = records.map(s => `<tr>
+        <td><strong>${escapeHtml(s.storeCode || '')}</strong><div class="muted">${escapeHtml(s.storeName || '')}</div></td>
+        <td>${escapeHtml(s.category || '')}</td>
+        <td>${escapeHtml(s.itemCount ?? s.items?.length ?? 0)}</td>
+        ${adminView ? `<td>${escapeHtml(s.submittedBy || '')}<div class="muted">${escapeHtml(s.submittedByEmail || '')}</div></td>` : ''}
+        <td>${escapeHtml(fmtDate(s.createdAt || s.createdAtMs))}</td>
+        <td><span class="tag active">${escapeHtml(s.status || 'Submitted')}</span></td>
+        <td><button class="mini" data-view="${escapeHtml(s.ownerUid + '/' + s.id)}">View</button></td>
+      </tr>`).join('');
+
+      container.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Store</th><th>Category</th><th>Items</th>${adminView ? '<th>Submitted by</th>' : ''}<th>Submitted at</th><th>Status</th><th>Details</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+
       container.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => {
         const [uid,id] = btn.dataset.view.split('/');
         const record = submissionsCache.find(x => x.ownerUid === uid && x.id === id);
         if (record) showSubmissionDetails(record);
       }));
     }
-    function renderMine() { renderSubmissionTable(submissionsCache.filter(x => x.ownerUid === currentUser.uid), $('mineTable'), false); }
+
+    function renderMine() {
+      renderSubmissionTable(submissionsCache.filter(x => x.ownerUid === currentUser.uid), $('mineTable'), false);
+    }
+
     function renderAll() {
       if (!isAdmin()) return;
       const query = clean($('submissionSearch').value).toLowerCase();
       const records = submissionsCache.filter(s => [s.storeCode,s.storeName,s.category,s.submittedBy,s.submittedByEmail,s.area].join(' ').toLowerCase().includes(query));
       renderSubmissionTable(records, $('allTable'), true);
     }
+
     function showSubmissionDetails(s) {
       const itemRows = (s.items || []).map(i => `<tr><td>${escapeHtml(i.barcode)}</td><td>${escapeHtml(i.description)}</td><td>${escapeHtml(i.qty)}</td><td>${escapeHtml(i.expiryDate)}</td></tr>`).join('');
-      $('detailContent').innerHTML = `<div class="grid-2" style="margin-bottom:14px"><div><small class="muted">Store</small><div><b>${escapeHtml(s.storeCode)} — ${escapeHtml(s.storeName)}</b></div></div><div><small class="muted">Category</small><div><b>${escapeHtml(s.category)}</b></div></div><div><small class="muted">Submitted by</small><div>${escapeHtml(s.submittedBy)} (${escapeHtml(s.role)})</div></div><div><small class="muted">Date</small><div>${escapeHtml(fmtDate(s.createdAt))}</div></div><div><small class="muted">Area</small><div>${escapeHtml(s.area || '—')}</div></div><div><small class="muted">Remarks</small><div>${escapeHtml(s.remarks || '—')}</div></div></div><div class="table-wrap"><table><thead><tr><th>Barcode</th><th>Description</th><th>Qty</th><th>Expiry</th></tr></thead><tbody>${itemRows || '<tr><td colspan="4">No items</td></tr>'}</tbody></table></div>`;
+      $('detailContent').innerHTML = `<div class="grid-2" style="margin-bottom:14px">
+        <div><small class="muted">Store</small><div><b>${escapeHtml(s.storeCode)} — ${escapeHtml(s.storeName)}</b></div></div>
+        <div><small class="muted">Category</small><div><b>${escapeHtml(s.category)}</b></div></div>
+        <div><small class="muted">Submitted by</small><div>${escapeHtml(s.submittedBy)} (${escapeHtml(s.role)})</div></div>
+        <div><small class="muted">Date</small><div>${escapeHtml(fmtDate(s.createdAt))}</div></div>
+        <div><small class="muted">Area</small><div>${escapeHtml(s.area || '—')}</div></div>
+        <div><small class="muted">Remarks</small><div>${escapeHtml(s.remarks || '—')}</div></div>
+      </div><div class="table-wrap"><table><thead><tr><th>Barcode</th><th>Description</th><th>Qty</th><th>Expiry</th></tr></thead><tbody>${itemRows || '<tr><td colspan="4">No items</td></tr>'}</tbody></table></div>`;
       $('detailModal').classList.remove('hidden');
     }
 
@@ -329,14 +465,37 @@
       if (!isAdmin()) return;
       const query = clean($('userSearch').value).toLowerCase();
       const status = $('userStatusFilter').value;
+
       const list = Object.entries(usersCache).map(([uid,u]) => ({...u, uid})).filter(u => {
         const matches = [u.fullName,u.username,u.email,u.role,u.area,u.storeCode].join(' ').toLowerCase().includes(query);
         const active = u.active === true && u.deleted !== true;
         return matches && (status === 'all' || (status === 'active' ? active : !active));
       }).sort((a,b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
-      if (!list.length) { $('usersTable').innerHTML = '<div class="empty">No users match this search.</div>'; return; }
-      const rows = list.map(u => `<tr><td><strong>${escapeHtml(u.fullName || '')}</strong><div class="muted">${escapeHtml(u.username || '')}</div></td><td>${escapeHtml(u.email || '')}</td><td><span class="tag">${escapeHtml(u.role || '')}</span></td><td>${escapeHtml(u.area || '—')}<div class="muted">${escapeHtml(u.storeCode || '')}</div></td><td><span class="tag ${u.active === true && u.deleted !== true ? 'active':'inactive'}">${u.active === true && u.deleted !== true ? 'Active':'Inactive'}</span></td><td><div class="row-actions"><button class="mini" data-edit="${escapeHtml(u.uid)}">Edit</button><button class="mini" data-reset="${escapeHtml(u.uid)}">Reset password</button><button class="mini ${u.active === true && u.deleted !== true ? 'red':'green'}" data-toggle="${escapeHtml(u.uid)}">${u.active === true && u.deleted !== true ? 'Deactivate':'Activate'}</button><button class="mini red" data-delete="${escapeHtml(u.uid)}">Remove</button></div></td></tr>`).join('');
-      $('usersTable').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Name / username</th><th>Email</th><th>Role</th><th>Area / Store</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+
+      if (!list.length) {
+        $('usersTable').innerHTML = '<div class="empty">No users match this search.</div>';
+        return;
+      }
+
+      const rows = list.map(u => `<tr>
+        <td><strong>${escapeHtml(u.fullName || '')}</strong><div class="muted">${escapeHtml(u.username || '')}</div></td>
+        <td>${escapeHtml(u.email || '')}</td>
+        <td><span class="tag">${escapeHtml(u.role || '')}</span></td>
+        <td>${escapeHtml(u.area || '—')}<div class="muted">${escapeHtml(u.storeCode || '')}</div></td>
+        <td><span class="tag ${u.active === true && u.deleted !== true ? 'active':'inactive'}">${u.active === true && u.deleted !== true ? 'Active':'Inactive'}</span></td>
+        <td><div class="row-actions">
+          <button class="mini" data-edit="${escapeHtml(u.uid)}">Edit</button>
+          <button class="mini" data-reset="${escapeHtml(u.uid)}">Reset password</button>
+          <button class="mini ${u.active === true && u.deleted !== true ? 'red':'green'}" data-toggle="${escapeHtml(u.uid)}">${u.active === true && u.deleted !== true ? 'Deactivate':'Activate'}</button>
+          <button class="mini red" data-delete="${escapeHtml(u.uid)}">Remove</button>
+        </div></td>
+      </tr>`).join('');
+
+      $('usersTable').innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Name / username</th><th>Email</th><th>Role</th><th>Area / Store</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+
       $('usersTable').querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openUserModal(b.dataset.edit)));
       $('usersTable').querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => resetUserPassword(b.dataset.reset)));
       $('usersTable').querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => toggleUser(b.dataset.toggle)));
@@ -344,84 +503,160 @@
     }
 
     function openUserModal(uid=null) {
-      const editing = !!uid; const u = editing ? usersCache[uid] : {};
-      $('userForm').reset(); $('editUid').value = uid || '';
+      const editing = !!uid;
+      const u = editing ? usersCache[uid] : {};
+      $('userForm').reset();
+      $('editUid').value = uid || '';
       $('userModalTitle').textContent = editing ? 'Edit user' : 'Create user';
-      $('userFullName').value = u.fullName || ''; $('userName').value = u.username || ''; $('userEmail').value = u.email || '';
+      $('userFullName').value = u.fullName || '';
+      $('userName').value = u.username || '';
+      $('userEmail').value = u.email || '';
       $('userEmail').readOnly = editing;
-      $('userPassword').value = ''; $('passwordField').classList.toggle('hidden', editing);
-      $('userRole').value = u.role || 'Area Manager'; $('userArea').value = u.area || ''; $('userStoreCode').value = u.storeCode || '';
+      $('userPassword').value = '';
+      $('passwordField').classList.toggle('hidden', editing);
+      $('userRole').value = u.role || 'Area Manager';
+      $('userArea').value = u.area || '';
+      $('userStoreCode').value = u.storeCode || '';
       $('userActive').value = String(u.active !== false && u.deleted !== true);
-      setMessage('userFormMessage',''); $('userModal').classList.remove('hidden');
+      setMessage('userFormMessage','');
+      $('userModal').classList.remove('hidden');
     }
-    function closeUserModal() { $('userModal').classList.add('hidden'); }
+
+    function closeUserModal() {
+      $('userModal').classList.add('hidden');
+    }
 
     async function saveUser(event) {
-      event.preventDefault(); if (!isAdmin()) return;
+      event.preventDefault();
+      if (!isAdmin()) return;
+
       const uid = $('editUid').value;
-      const fullName = clean($('userFullName').value), username = clean($('userName').value), email = clean($('userEmail').value).toLowerCase();
-      const role = $('userRole').value, area = clean($('userArea').value), storeCode = clean($('userStoreCode').value);
+      const fullName = clean($('userFullName').value);
+      const username = clean($('userName').value);
+      const email = clean($('userEmail').value).toLowerCase();
+      const role = $('userRole').value;
+      const area = clean($('userArea').value);
+      const storeCode = clean($('userStoreCode').value);
       const active = $('userActive').value === 'true';
-      if (!fullName || !email || !['Admin','Area Manager','Store'].includes(role)) { setMessage('userFormMessage','Enter a name, valid email and role.','error'); return; }
-      if (role === 'Store' && !storeCode) { setMessage('userFormMessage','Store Code is required for a Store user.','error'); return; }
-      const btn = $('saveUserButton'); setBusy(btn,true,uid ? 'Updating…':'Creating…');
+
+      if (!fullName || !email || !['Admin','Area Manager','Store'].includes(role)) {
+        setMessage('userFormMessage','Enter a name, valid email and role.','error');
+        return;
+      }
+      if (role === 'Store' && !storeCode) {
+        setMessage('userFormMessage','Store Code is required for a Store user.','error');
+        return;
+      }
+
+      const btn = $('saveUserButton');
+      setBusy(btn,true,uid ? 'Updating…':'Creating…');
+
       try {
         if (uid) {
-          await update(ref(db,'users/' + uid), {fullName, username, role, area, storeCode, active, deleted:false, updatedAt:new Date().toISOString()});
+          await update(ref(db,'users/' + uid), {
+            fullName, username, role, area, storeCode, active,
+            deleted:false, updatedAt:new Date().toISOString()
+          });
           toast('User profile updated.');
         } else {
           const password = $('userPassword').value;
           if (password.length < 6) throw new Error('Temporary password must be at least 6 characters.');
-          // Use a second Firebase Auth instance so creating a user does not sign out the administrator.
-          if (!creatorApp) { creatorApp = initializeApp(firebaseConfig, 'SASCOUserCreator'); creatorAuth = getAuth(creatorApp); }
+
+          if (!creatorApp) {
+            creatorApp = initializeApp(firebaseConfig, 'SASCOUserCreator');
+            creatorAuth = getAuth(creatorApp);
+          }
+
           let credential;
-          try { credential = await createUserWithEmailAndPassword(creatorAuth, email, password); }
-          catch (e) { throw e; }
+          credential = await createUserWithEmailAndPassword(creatorAuth, email, password);
           const newUid = credential.user.uid;
+
           try {
-            await set(ref(db,'users/' + newUid), {fullName, username, email, role, area, storeCode, active, deleted:false, createdAt:new Date().toISOString(), createdBy:currentUser.uid});
+            await set(ref(db,'users/' + newUid), {
+              fullName, username, email, role, area, storeCode, active,
+              deleted:false, createdAt:new Date().toISOString(), createdBy:currentUser.uid
+            });
           } catch (writeErr) {
             try { await deleteUser(credential.user); } catch (_) {}
             throw writeErr;
           } finally {
             try { await signOut(creatorAuth); } catch (_) {}
           }
+
           toast('User created successfully.');
         }
+
         closeUserModal();
-      } catch (err) { setMessage('userFormMessage', firebaseError(err), 'error'); }
-      finally { setBusy(btn,false); }
+      } catch (err) {
+        setMessage('userFormMessage', firebaseError(err), 'error');
+      } finally {
+        setBusy(btn,false);
+      }
     }
 
     async function resetUserPassword(uid) {
-      const u = usersCache[uid]; if (!u?.email) return toast('This user has no email address.', 'error');
+      const u = usersCache[uid];
+      if (!u?.email) return toast('This user has no email address.', 'error');
       if (!confirm('Send a password reset link to ' + u.email + '?')) return;
-      try { await sendPasswordResetEmail(auth, u.email); toast('Password reset email sent to ' + u.email + '.'); }
-      catch (err) { toast(firebaseError(err), 'error'); }
+
+      try {
+        await sendPasswordResetEmail(auth, u.email);
+        toast('Password reset email sent to ' + u.email + '.');
+      } catch (err) {
+        toast(firebaseError(err), 'error');
+      }
     }
+
     async function toggleUser(uid) {
-      const u = usersCache[uid]; if (!u) return;
+      const u = usersCache[uid];
+      if (!u) return;
       if (uid === currentUser.uid) return toast('You cannot deactivate your own admin account.', 'error');
+
       const next = !(u.active === true && u.deleted !== true);
       if (!confirm((next ? 'Activate ' : 'Deactivate ') + (u.fullName || u.email) + '?')) return;
-      try { await update(ref(db,'users/' + uid), {active:next, deleted:false, updatedAt:new Date().toISOString()}); toast(next ? 'User activated.' : 'User deactivated.'); }
-      catch (err) { toast(firebaseError(err), 'error'); }
+
+      try {
+        await update(ref(db,'users/' + uid), {
+          active:next, deleted:false, updatedAt:new Date().toISOString()
+        });
+        toast(next ? 'User activated.' : 'User deactivated.');
+      } catch (err) {
+        toast(firebaseError(err), 'error');
+      }
     }
+
     async function softDeleteUser(uid) {
-      const u = usersCache[uid]; if (!u) return;
+      const u = usersCache[uid];
+      if (!u) return;
       if (uid === currentUser.uid) return toast('You cannot remove your own admin account.', 'error');
       if (!confirm('Remove portal access for ' + (u.fullName || u.email) + '? This will deactivate the profile.')) return;
-      try { await update(ref(db,'users/' + uid), {active:false, deleted:true, updatedAt:new Date().toISOString()}); toast('User removed from portal access.'); }
-      catch (err) { toast(firebaseError(err), 'error'); }
+
+      try {
+        await update(ref(db,'users/' + uid), {
+          active:false, deleted:true, updatedAt:new Date().toISOString()
+        });
+        toast('User removed from portal access.');
+      } catch (err) {
+        toast(firebaseError(err), 'error');
+      }
     }
 
     function exportSubmissionsCsv() {
       if (!isAdmin()) return;
       const rows = [['Submitted At','Submitted By','Email','Role','Area','Store Code','Store Name','Category','Barcode','Description','Qty','Expiry Date','Remarks']];
-      submissionsCache.forEach(s => (s.items || []).forEach(i => rows.push([s.createdAt,s.submittedBy,s.submittedByEmail,s.role,s.area,s.storeCode,s.storeName,s.category,i.barcode,i.description,i.qty,i.expiryDate,s.remarks])));
+      submissionsCache.forEach(s => (s.items || []).forEach(i => rows.push([
+        s.createdAt,s.submittedBy,s.submittedByEmail,s.role,s.area,s.storeCode,s.storeName,s.category,
+        i.barcode,i.description,i.qty,i.expiryDate,s.remarks
+      ])));
+
       const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')).join('\r\n');
       const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'});
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='SASCO_Palm_Submissions_' + new Date().toISOString().slice(0,10) + '.csv'; a.click(); URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href=url;
+      a.download='SASCO_Palm_Submissions_' + new Date().toISOString().slice(0,10) + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function firebaseError(err) {
@@ -441,24 +676,61 @@
     }
 
     $('loginForm').addEventListener('submit', async e => {
-      e.preventDefault(); setMessage('loginMessage','');
-      const email = clean($('loginEmail').value), password = $('loginPassword').value;
-      const btn = $('loginButton'); setBusy(btn,true,'Signing in…');
-      try { await signInWithEmailAndPassword(auth,email,password); }
-      catch (err) { setMessage('loginMessage',firebaseError(err),'error'); }
-      finally { setBusy(btn,false); }
+      e.preventDefault();
+      setMessage('loginMessage','');
+      const email = clean($('loginEmail').value);
+      const password = $('loginPassword').value;
+      const btn = $('loginButton');
+      setBusy(btn,true,'Signing in…');
+
+      try {
+        await signInWithEmailAndPassword(auth,email,password);
+      } catch (err) {
+        setMessage('loginMessage',firebaseError(err),'error');
+      } finally {
+        setBusy(btn,false);
+      }
     });
+
     $('forgotPassword').addEventListener('click', async () => {
       const email = clean($('loginEmail').value);
       if (!email) return setMessage('loginMessage','Enter your email address first.','error');
-      try { await sendPasswordResetEmail(auth,email); setMessage('loginMessage','Password reset link sent. Check your email.','ok'); }
-      catch (err) { setMessage('loginMessage',firebaseError(err),'error'); }
+
+      try {
+        await sendPasswordResetEmail(auth,email);
+        setMessage('loginMessage','Password reset link sent. Check your email.','ok');
+      } catch (err) {
+        setMessage('loginMessage',firebaseError(err),'error');
+      }
     });
-    $('logoutButton').addEventListener('click', async () => { await stopListeners(); await signOut(auth); currentProfile=null; currentUser=null; showView(false); setMessage('loginMessage','You have signed out.','ok'); });
-    $('tabs').addEventListener('click', e => { const b=e.target.closest('[data-tab]'); if (b && !b.classList.contains('hidden')) showTab(b.dataset.tab); });
+
+    $('logoutButton').addEventListener('click', async () => {
+      await stopListeners();
+      await signOut(auth);
+      currentProfile=null;
+      currentUser=null;
+      showView(false);
+      setMessage('loginMessage','You have signed out.','ok');
+    });
+
+    $('tabs').addEventListener('click', e => {
+      const b=e.target.closest('[data-tab]');
+      if (b && !b.classList.contains('hidden')) showTab(b.dataset.tab);
+    });
+
     $('addItemButton').addEventListener('click', () => addItemRow());
     $('submissionForm').addEventListener('submit', saveSubmission);
-    $('refreshMine').addEventListener('click', () => get(ref(db,'submissions/' + currentUser.uid)).then(s => { const val=s.val()||{}; submissionsCache=submissionsCache.filter(x=>x.ownerUid!==currentUser.uid).concat(Object.entries(val).map(([id,r])=>({...r,id,ownerUid:currentUser.uid}))); renderMine(); updateStats(); }).catch(e=>toast(firebaseError(e),'error')));
+
+    $('refreshMine').addEventListener('click', () => {
+      get(ref(db,'submissions/' + currentUser.uid)).then(s => {
+        const val=s.val()||{};
+        submissionsCache=submissionsCache.filter(x=>x.ownerUid!==currentUser.uid)
+          .concat(Object.entries(val).map(([id,r])=>({...r,id,ownerUid:currentUser.uid})));
+        renderMine();
+        updateStats();
+      }).catch(e=>toast(firebaseError(e),'error'));
+    });
+
     $('submissionSearch').addEventListener('input', renderAll);
     $('exportCsv').addEventListener('click', exportSubmissionsCsv);
     $('addUserButton').addEventListener('click', () => openUserModal());
@@ -467,13 +739,30 @@
     $('userSearch').addEventListener('input', renderUsers);
     $('userStatusFilter').addEventListener('change', renderUsers);
     $('closeDetails').addEventListener('click', () => $('detailModal').classList.add('hidden'));
-    $('detailModal').addEventListener('click', e => { if (e.target === $('detailModal')) $('detailModal').classList.add('hidden'); });
-    $('userModal').addEventListener('click', e => { if (e.target === $('userModal')) closeUserModal(); });
-    $('submissionForm').addEventListener('reset', () => setTimeout(() => { $('itemRows').innerHTML=''; addItemRow(); },0));
+
+    $('detailModal').addEventListener('click', e => {
+      if (e.target === $('detailModal')) $('detailModal').classList.add('hidden');
+    });
+
+    $('userModal').addEventListener('click', e => {
+      if (e.target === $('userModal')) closeUserModal();
+    });
+
+    $('submissionForm').addEventListener('reset', () => setTimeout(() => {
+      $('itemRows').innerHTML='';
+      addItemRow();
+    },0));
 
     addItemRow();
+
     onAuthStateChanged(auth, async user => {
-      if (!user) { await stopListeners(); currentUser=null; currentProfile=null; showView(false); return; }
+      if (!user) {
+        await stopListeners();
+        currentUser=null;
+        currentProfile=null;
+        showView(false);
+        return;
+      }
       showView(false);
       await enterPortal(user);
     });
