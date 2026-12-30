@@ -1,1259 +1,1616 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b2850">
-  <title>SASCO Palm | Firebase Operations Portal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root{--navy:#0b2850;--blue:#1769d2;--blue2:#0d4fa8;--ink:#17243a;--muted:#68778d;--line:#e4eaf2;--bg:#f3f6fb;--white:#fff;--green:#16845b;--red:#c63f4a;--amber:#b7791f;--shadow:0 14px 40px rgba(20,43,77,.09);--radius:16px}
-    *{box-sizing:border-box}
-    body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Arial,sans-serif;font-size:14px}
-    button,input,select,textarea{font:inherit}
-    button{cursor:pointer}
-    .hidden{display:none!important}
-    .login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 20% 20%,#e3eeff 0,#f3f6fb 42%,#eaf0f8 100%)}
-    .login-card{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:24px;padding:34px;box-shadow:var(--shadow)}
-    .brand{display:flex;align-items:center;gap:12px;margin-bottom:25px}
-    .brand-mark{width:48px;height:48px;border-radius:14px;background:linear-gradient(140deg,var(--blue),var(--navy));display:grid;place-items:center;color:white;font-weight:800;font-size:20px;letter-spacing:-1px}
-    .brand h1{font-size:19px;margin:0;color:var(--navy)}
-    .brand p{margin:4px 0 0;color:var(--muted);font-size:12px}
-    h2{font-size:22px;margin:0 0 8px}
-    .sub{color:var(--muted);line-height:1.55;margin:0 0 24px}
-    .field{display:flex;flex-direction:column;gap:7px;margin-bottom:15px}
-    .field label{font-size:12px;font-weight:700;color:#45546b}
-    .field input,.field select,.field textarea{width:100%;border:1px solid #d7e0ec;border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);outline:none;min-height:42px}
-    .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1769d21a}
-    .field small{color:var(--muted);font-size:11px}
-    .btn{border:0;border-radius:10px;padding:11px 15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.15s}
-    .btn:disabled{opacity:.55;cursor:not-allowed}
-    .primary{background:var(--blue);color:#fff}
-    .primary:hover{background:var(--blue2)}
-    .secondary{background:#eaf1fb;color:var(--navy)}
-    .danger{background:#fff0f1;color:var(--red)}
-    .success{background:#e8f7ef;color:var(--green)}
-    .full{width:100%}
-    .text-btn{border:0;background:none;color:var(--blue);font-weight:700;padding:7px 0}
-    .notice{padding:11px 13px;border-radius:10px;background:#eef5ff;color:#244b7b;font-size:12px;line-height:1.5;margin-top:15px}
-    .message{font-size:12px;margin-top:12px;line-height:1.5}
-    .message.error{color:var(--red)}
-    .message.ok{color:var(--green)}
-    .app{min-height:100vh}
-    .topbar{background:var(--navy);color:#fff;padding:13px 24px;display:flex;justify-content:space-between;align-items:center;gap:15px;position:sticky;top:0;z-index:10;box-shadow:0 4px 18px #081d3a20}
-    .top-brand{display:flex;align-items:center;gap:10px;font-weight:800}
-    .top-brand .brand-mark{width:35px;height:35px;border-radius:10px;background:#ffffff1d;font-size:15px}
-    .top-user{display:flex;align-items:center;gap:13px}
-    .user-info{text-align:right}
-    .user-info strong{display:block;font-size:12px}
-    .user-info span{font-size:11px;color:#c6d5e8}
-    .logout{background:#ffffff17;color:#fff;border:1px solid #ffffff2b;padding:8px 12px;border-radius:9px;font-weight:700}
-    .layout{width:min(1400px,100%);margin:0 auto;padding:26px 22px 50px}
-    .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:22px}
-    .page-head h2{color:var(--navy);margin:0 0 5px}
-    .page-head p{margin:0;color:var(--muted)}
-    .status-pill{border-radius:999px;background:#e8f7ef;color:var(--green);font-size:11px;font-weight:800;padding:7px 11px;white-space:nowrap}
-    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:20px}
-    .stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 4px 15px #1f3a5c08}
-    .stat span{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
-    .stat strong{font-size:26px;display:block;margin-top:8px;color:var(--navy)}
-    .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}
-    .tab{border:1px solid var(--line);background:#fff;color:#506078;padding:9px 13px;border-radius:10px;font-weight:700;font-size:12px}
-    .tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
-    .panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:0 4px 16px #203b5d08}
-    .panel-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:18px}
-    .panel-head h3{margin:0;color:var(--navy);font-size:16px}
-    .panel-head p{margin:5px 0 0;color:var(--muted);font-size:12px}
-    .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-    .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-    .grid-2 .field,.grid-3 .field{margin:0}
-    .form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
-    .table-wrap{width:100%;overflow:auto;border:1px solid var(--line);border-radius:12px}
-    table{width:100%;border-collapse:collapse;min-width:760px}
-    th,td{text-align:left;padding:12px 13px;border-bottom:1px solid var(--line);font-size:12px;vertical-align:middle}
-    th{background:#f7f9fc;color:#57677f;font-size:10px;text-transform:uppercase;letter-spacing:.45px;white-space:nowrap}
-    tr:last-child td{border-bottom:0}
-    td strong{color:var(--navy)}
-    .muted{color:var(--muted)}
-    .tag{display:inline-flex;padding:5px 8px;border-radius:30px;font-size:10px;font-weight:800;background:#eaf1fb;color:#214f86}
-    .tag.active{background:#e7f6ee;color:var(--green)}
-    .tag.inactive{background:#fff0f1;color:var(--red)}
-    .row-actions{display:flex;gap:5px;flex-wrap:wrap}
-    .mini{border:0;border-radius:7px;padding:6px 8px;font-size:10px;font-weight:800;background:#edf3fb;color:#234a7d}
-    .mini.red{background:#fff0f1;color:var(--red)}
-    .mini.green{background:#e7f6ee;color:var(--green)}
-    .item-table{min-width:720px}
-    .item-table input{width:100%;min-width:85px;padding:8px;border:1px solid #dce4ee;border-radius:8px}
-    .item-table .desc{min-width:180px}
-    .item-table .date{min-width:145px}
-    .empty{padding:28px;text-align:center;color:var(--muted);font-size:12px}
-    .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-    .toolbar input,.toolbar select{padding:9px 11px;border:1px solid var(--line);border-radius:9px;min-height:38px}
-    .help{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
-    .modal-backdrop{position:fixed;inset:0;background:#071a32a8;display:grid;place-items:center;padding:18px;z-index:30}
-    .modal{background:#fff;border-radius:17px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:var(--shadow)}
-    .modal h3{margin:0 0 18px;color:var(--navy)}
-    .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-    .toast{position:fixed;right:20px;bottom:20px;z-index:50;padding:12px 16px;border-radius:11px;background:var(--navy);color:#fff;box-shadow:var(--shadow);max-width:min(420px,calc(100% - 40px));font-size:12px}
-    .toast.error{background:#9d2634}
-    .toast.ok{background:#126a4b}
-    .footer{text-align:center;color:#8b98aa;font-size:10px;padding:22px}
-    @media(max-width:760px){
-      .topbar{padding:11px 14px}
-      .top-user{gap:8px}
-      .user-info{display:none}
-      .layout{padding:18px 13px 35px}
-      .page-head{align-items:flex-start;flex-direction:column}
-      .stats{grid-template-columns:1fr 1fr}
-      .stat:last-child{grid-column:span 2}
-      .panel{padding:15px}
-      .grid-2,.grid-3{grid-template-columns:1fr}
-      .login-card{padding:25px}
-      .panel-head{align-items:flex-start;flex-direction:column}
-      .form-actions{flex-direction:column-reverse}
-      .form-actions .btn{width:100%}
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2850">
+<title>SASCO Palm | Operations Portal</title>
+
+<style>
+:root {
+  --navy:#0b2850;
+  --blue:#1769d2;
+  --blue2:#0d4fa8;
+  --ink:#17243a;
+  --muted:#68778d;
+  --line:#e4eaf2;
+  --bg:#f3f6fb;
+  --green:#16845b;
+  --red:#c63f4a;
+  --shadow:0 14px 40px rgba(20,43,77,.09);
+}
+
+* { box-sizing:border-box }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:Arial,sans-serif;
+  font-size:14px;
+}
+button,input,select,textarea {font:inherit}
+button {cursor:pointer}
+.hidden {display:none!important}
+
+.login-wrap {
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  background:#eef3fa;
+}
+
+.login-card {
+  width:min(440px,100%);
+  background:white;
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:32px;
+  box-shadow:var(--shadow);
+}
+
+.brand {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:25px;
+}
+
+.logo {
+  width:48px;
+  height:48px;
+  background:var(--navy);
+  color:white;
+  border-radius:14px;
+  display:grid;
+  place-items:center;
+  font-size:20px;
+  font-weight:bold;
+}
+
+.brand h2 {margin:0;color:var(--navy)}
+.brand small {color:var(--muted)}
+
+h2,h3 {color:var(--navy)}
+.field {margin:14px 0}
+.field label {
+  display:block;
+  font-size:12px;
+  font-weight:bold;
+  margin-bottom:7px;
+}
+
+input,select,textarea {
+  width:100%;
+  padding:11px;
+  border:1px solid #d7e0ec;
+  border-radius:9px;
+  outline:none;
+  background:white;
+}
+
+input:focus,select:focus,textarea:focus {
+  border-color:var(--blue);
+  box-shadow:0 0 0 3px #1769d21a;
+}
+
+button {
+  border:0;
+  border-radius:9px;
+  padding:11px 15px;
+  font-weight:bold;
+}
+
+.primary {background:var(--blue);color:white}
+.primary:hover {background:var(--blue2)}
+.secondary {background:#eaf1fb;color:var(--navy)}
+.danger {background:#fff0f1;color:var(--red)}
+.full {width:100%}
+.text-btn {background:none;color:var(--blue)}
+
+.notice {
+  margin-top:16px;
+  padding:13px;
+  background:#eef5ff;
+  color:#244b7b;
+  border-radius:10px;
+  font-size:12px;
+  line-height:1.5;
+}
+
+.message {
+  margin-top:12px;
+  font-size:12px;
+  line-height:1.5;
+}
+.error {color:var(--red)}
+.ok {color:var(--green)}
+
+.topbar {
+  background:var(--navy);
+  color:white;
+  padding:14px 22px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  position:sticky;
+  top:0;
+  z-index:10;
+}
+
+.topbar strong {font-size:16px}
+.topbar small {display:block;color:#c6d5e8;margin-top:4px}
+
+.logout {
+  background:#ffffff20;
+  color:white;
+  border:1px solid #ffffff40;
+}
+
+.layout {
+  max-width:1400px;
+  margin:auto;
+  padding:25px 20px 50px;
+}
+
+.page-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:15px;
+  margin-bottom:20px;
+}
+
+.page-head h2 {margin-bottom:5px}
+.page-head p {color:var(--muted)}
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+  margin-bottom:20px;
+}
+
+.stat {
+  background:white;
+  border:1px solid var(--line);
+  border-radius:13px;
+  padding:18px;
+}
+
+.stat span {font-size:11px;color:var(--muted)}
+.stat strong {
+  display:block;
+  color:var(--navy);
+  font-size:26px;
+  margin-top:8px;
+}
+
+.tabs {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:16px;
+}
+
+.tab {
+  background:#e7edf6;
+  color:#40536c;
+  padding:10px 14px;
+}
+
+.tab.active {
+  background:var(--navy);
+  color:white;
+}
+
+.panel {
+  background:white;
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:21px;
+  margin-bottom:17px;
+}
+
+.panel-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  margin-bottom:18px;
+}
+
+.panel-head h3 {margin:0}
+.panel-head p {color:var(--muted);font-size:12px}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:13px;
+}
+
+.grid .field {margin:0}
+
+.table-wrap {
+  width:100%;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+
+table {
+  border-collapse:collapse;
+  width:100%;
+  min-width:750px;
+}
+
+th,td {
+  padding:12px;
+  border-bottom:1px solid var(--line);
+  text-align:left;
+  font-size:12px;
+}
+
+th {
+  background:#f5f7fb;
+  color:#57677d;
+  text-transform:uppercase;
+  font-size:10px;
+}
+
+.badge {
+  display:inline-block;
+  background:#e8f7ee;
+  color:var(--green);
+  border-radius:20px;
+  padding:5px 9px;
+  font-size:10px;
+  font-weight:bold;
+}
+
+.badge.inactive {
+  background:#fff0f1;
+  color:var(--red);
+}
+
+.actions {
+  display:flex;
+  gap:5px;
+  flex-wrap:wrap;
+}
+
+.actions button {
+  padding:7px 9px;
+  font-size:10px;
+}
+
+.form-actions {
+  display:flex;
+  justify-content:flex-end;
+  gap:9px;
+  margin-top:17px;
+}
+
+.item-row {
+  display:grid;
+  grid-template-columns:1fr 1.5fr .6fr 1fr auto;
+  gap:8px;
+  margin-bottom:10px;
+}
+
+.item-row button {padding:8px}
+
+.empty {
+  text-align:center;
+  padding:25px;
+  color:var(--muted);
+}
+
+.modal-bg {
+  position:fixed;
+  inset:0;
+  background:#071a32a8;
+  display:grid;
+  place-items:center;
+  padding:15px;
+  z-index:20;
+}
+
+.modal {
+  background:white;
+  width:min(600px,100%);
+  max-height:90vh;
+  overflow:auto;
+  border-radius:16px;
+  padding:23px;
+}
+
+.footer {
+  text-align:center;
+  padding:20px;
+  color:#8995a6;
+  font-size:11px;
+}
+
+@media(max-width:750px) {
+  .grid,.stats {grid-template-columns:1fr}
+  .item-row {grid-template-columns:1fr 1fr}
+  .page-head {align-items:flex-start;flex-direction:column}
+  .panel {padding:14px}
+  .layout {padding:14px 10px}
+  .login-card {padding:23px}
+}
+</style>
 </head>
+
 <body>
 
-  <!-- LOGIN PAGE -->
-  <section id="loginView" class="login-wrap">
-    <div class="login-card">
-      <div class="brand">
-        <div class="brand-mark">SP</div>
-        <div>
-          <h1>SASCO Palm</h1>
-          <p>Firebase Operations Portal</p>
-        </div>
-      </div>
+<!-- LOGIN -->
+<section id="loginView" class="login-wrap">
+<div class="login-card">
 
-      <h2>Welcome back</h2>
-      <p class="sub">Sign in with the email and password assigned by your administrator.</p>
+  <div class="brand">
+    <div class="logo">SP</div>
+    <div>
+      <h2>SASCO Palm</h2>
+      <small>Firebase Operations Portal</small>
+    </div>
+  </div>
 
-      <form id="loginForm">
-        <div class="field">
-          <label for="loginEmail">Email address</label>
-          <input id="loginEmail" type="email" autocomplete="username" required placeholder="name@company.com">
-        </div>
-        <div class="field">
-          <label for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Enter your password">
-        </div>
-        <button id="loginButton" class="btn primary full" type="submit">Sign in</button>
-      </form>
+  <h2>Welcome back</h2>
+  <p style="color:#718096">
+    Sign in with your assigned email and password.
+  </p>
 
-      <div style="text-align:center;margin-top:12px">
-        <button class="text-btn" id="forgotPassword">Forgot password?</button>
-      </div>
+  <form id="loginForm">
 
-      <div id="loginMessage" class="message" aria-live="polite"></div>
+    <div class="field">
+      <label>Email address</label>
+      <input id="loginEmail" type="email"
+        autocomplete="username" required
+        placeholder="name@company.com">
+    </div>
 
-      <div class="notice">
-        <b>Access controlled:</b> Admins create Area Manager and Store accounts.
-        Contact your administrator if you do not have login details.
-      </div>
+    <div class="field">
+      <label>Password</label>
+      <input id="loginPassword" type="password"
+        autocomplete="current-password" required>
+    </div>
 
-      <details style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
-        <summary style="cursor:pointer;color:var(--blue);font-weight:700;font-size:12px">
-          One-time Firebase setup (administrator)
-        </summary>
-        <div class="help" style="margin-top:12px">
-          <b>1. Enable sign-in:</b> In Firebase Console, open Authentication → Sign-in method and enable Email/Password.<br><br>
+    <button id="loginButton" class="primary full">
+      Sign in
+    </button>
 
-          <b>2. Create the first administrator:</b> In Authentication → Users, create
-          <code>opsadmin@sasco.com.sa</code> with a password of at least 6 characters.<br><br>
+  </form>
 
-          <b>3. Automatic Admin profile:</b> You do not need to copy or enter the UID.
-          On the first sign-in, this page sends an email verification link. After you verify
-          the email and sign in again, the Admin profile is created automatically in
-          <code>users/YOUR_UID</code>.<br><br>
+  <div style="text-align:center;margin-top:12px">
+    <button id="forgotPassword" class="text-btn">
+      Forgot password?
+    </button>
+  </div>
 
-          <b>4. Publish these Realtime Database Rules:</b> Firebase Console → Realtime Database → Rules.
-          Replace the rules with the JSON below and click Publish. The first Admin profile can
-          only be created for the verified <code>opsadmin@sasco.com.sa</code> account while
-          the <code>users</code> node is empty.
+  <div id="loginMessage" class="message"></div>
 
-          <pre style="white-space:pre-wrap;overflow:auto;max-height:360px;background:#f4f7fb;padding:10px;border-radius:8px;font-size:10px">{
-  "rules": {
-    "users": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true))",
-        ".write": "auth != null && ((auth.uid === $uid && !root.child('users').exists() && auth.token.email === 'opsadmin@sasco.com.sa' && auth.token.email_verified === true && newData.child('email').val() === 'opsadmin@sasco.com.sa' && newData.child('role').val() === 'Admin' && newData.child('active').val() === true) || (root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true))"
-      }
-    },
-    "submissions": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'Admin' && root.child('users').child(auth.uid).child('active').val() === true))",
-        "$submissionId": {
-          ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && ((root.child('users').child(auth.uid).child('role').val() === 'Admin') || (auth.uid === $uid && !data.exists() && newData.child('uid').val() === auth.uid))"
-        }
-      }
-    }
+  <div class="notice">
+    <b>Automatic Admin Registration</b><br>
+    The first verified Admin account is automatically
+    registered in Firebase. Admins can create Area Manager
+    and Store accounts.
+  </div>
+
+</div>
+</section>
+
+
+<!-- APPLICATION -->
+<section id="appView" class="hidden">
+
+<header class="topbar">
+
+  <div>
+    <strong>SASCO PALM | Operations Portal</strong>
+    <small id="headerUser">User</small>
+  </div>
+
+  <button id="logoutButton" class="logout">
+    Sign out
+  </button>
+
+</header>
+
+<main class="layout">
+
+<div class="page-head">
+  <div>
+    <h2 id="welcomeTitle">Dashboard</h2>
+    <p>Expiry monitoring and store operations reporting.</p>
+  </div>
+  <span class="badge">Firebase Connected</span>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <span>Total / My Submissions</span>
+    <strong id="statSubmissions">0</strong>
+  </div>
+
+  <div class="stat">
+    <span>Items Recorded</span>
+    <strong id="statItems">0</strong>
+  </div>
+
+  <div class="stat">
+    <span>My Role</span>
+    <strong id="statRole" style="font-size:19px">-</strong>
+  </div>
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="new">New Submission</button>
+  <button class="tab" data-tab="mine">My Submissions</button>
+  <button id="allTab" class="tab hidden" data-tab="all">
+    All Submissions
+  </button>
+  <button id="usersTab" class="tab hidden" data-tab="users">
+    User Management
+  </button>
+</nav>
+
+
+<!-- NEW SUBMISSION -->
+<section id="newPanel" class="panel">
+
+<div class="panel-head">
+  <div>
+    <h3>Expiry Monitoring Submission</h3>
+    <p>Enter store information and expiry items.</p>
+  </div>
+</div>
+
+<form id="submissionForm">
+
+<div class="grid">
+
+  <div class="field">
+    <label>Store Code *</label>
+    <input id="storeCode" required>
+  </div>
+
+  <div class="field">
+    <label>Store Name *</label>
+    <input id="storeName" required>
+  </div>
+
+  <div class="field">
+    <label>Category *</label>
+    <select id="category" required>
+      <option value="">Select category</option>
+      <option>Confectionery</option>
+      <option>Grocery - Food</option>
+      <option>Grocery - Non Food</option>
+      <option>Sweet Snacks</option>
+      <option>Beverages & Dairy</option>
+      <option>Health & Beauty</option>
+      <option>General Merchandise</option>
+      <option>Frozen</option>
+    </select>
+  </div>
+
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin:22px 0 12px">
+  <h3>Items</h3>
+  <button type="button" id="addItem" class="secondary">
+    + Add Item
+  </button>
+</div>
+
+<div id="itemRows"></div>
+
+<div class="field">
+  <label>Remarks</label>
+  <textarea id="remarks" rows="2"></textarea>
+</div>
+
+<div class="form-actions">
+  <button type="reset" class="secondary">Clear</button>
+  <button id="submitButton" class="primary">
+    Submit to Firebase
+  </button>
+</div>
+
+<div id="submitMessage" class="message"></div>
+
+</form>
+</section>
+
+
+<!-- MY SUBMISSIONS -->
+<section id="minePanel" class="panel hidden">
+  <h3>My Submissions</h3>
+  <div id="mineTable" class="empty">Loading...</div>
+</section>
+
+
+<!-- ALL SUBMISSIONS -->
+<section id="allPanel" class="panel hidden">
+
+<div class="panel-head">
+  <h3>All Store Submissions</h3>
+  <button id="exportCsv" class="secondary">
+    Download CSV
+  </button>
+</div>
+
+<input id="searchSubmissions"
+  placeholder="Search store, category or Area Manager"
+  style="margin-bottom:15px">
+
+<div id="allTable" class="empty">Loading...</div>
+</section>
+
+
+<!-- USER MANAGEMENT -->
+<section id="usersPanel" class="panel hidden">
+
+<div class="panel-head">
+  <h3>User Management</h3>
+  <button id="newUserButton" class="primary">
+    + Create User
+  </button>
+</div>
+
+<input id="searchUsers"
+  placeholder="Search users"
+  style="margin-bottom:15px">
+
+<div id="usersTable" class="empty">Loading...</div>
+
+</section>
+
+</main>
+
+<div class="footer">
+SASCO Palm | Firebase Operations Portal
+</div>
+
+</section>
+
+
+<!-- CREATE USER MODAL -->
+<div id="userModal" class="modal-bg hidden">
+<div class="modal">
+
+<h3>Create User</h3>
+
+<form id="userForm">
+
+  <div class="field">
+    <label>Full Name *</label>
+    <input id="newFullName" required>
+  </div>
+
+  <div class="field">
+    <label>Username</label>
+    <input id="newUsername">
+  </div>
+
+  <div class="field">
+    <label>Email *</label>
+    <input id="newEmail" type="email" required>
+  </div>
+
+  <div class="field">
+    <label>Temporary Password *</label>
+    <input id="newPassword" type="password"
+      minlength="6" required>
+  </div>
+
+  <div class="field">
+    <label>Role *</label>
+    <select id="newRole">
+      <option>Area Manager</option>
+      <option>Store</option>
+      <option>Admin</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Area / Region</label>
+    <input id="newArea">
+  </div>
+
+  <div class="field">
+    <label>Store Code</label>
+    <input id="newStoreCode">
+  </div>
+
+  <div class="field">
+    <label>Store Name</label>
+    <input id="newStoreName">
+  </div>
+
+  <div id="userMessage" class="message"></div>
+
+  <div class="form-actions">
+    <button type="button" id="cancelUser" class="secondary">
+      Cancel
+    </button>
+    <button id="saveUser" class="primary">
+      Create User
+    </button>
+  </div>
+
+</form>
+</div>
+</div>
+
+
+<script type="module">
+
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  sendEmailVerification,
+  createUserWithEmailAndPassword,
+  deleteUser
+}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+  getDatabase,
+  ref,
+  get,
+  set,
+  push,
+  update,
+  onValue
+}
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+
+/* =========================================
+   FIREBASE CONFIGURATION
+   Your latest Firebase Web App configuration
+========================================= */
+
+const firebaseConfig = {
+
+  apiKey: "AIzaSyDWRj3S3GUM-9zqCal4COE0Kd-LQRYlcLCU",
+
+  authDomain: "sascohealthcard.firebaseapp.com",
+
+  databaseURL:
+    "https://sascohealthcard-default-rtdb.europe-west1.firebasedatabase.app",
+
+  projectId: "sascohealthcard",
+
+  storageBucket: "sascohealthcard.firebasestorage.app",
+
+  messagingSenderId: "1098015432641",
+
+  appId: "1:1098015432641:web:9b4cc1824ee1d10798d940",
+
+  measurementId: "G-RBRJKM1CXW"
+
+};
+
+
+/* =========================================
+   SETTINGS
+========================================= */
+
+const FIRST_ADMIN_EMAIL = "opsadmin@sasco.com.sa";
+
+const app = initializeApp(firebaseConfig);
+
+const auth = getAuth(app);
+
+const db = getDatabase(app);
+
+let currentUser = null;
+let currentProfile = null;
+
+let usersCache = {};
+let submissionsCache = [];
+
+let stopUsers = null;
+let stopSubmissions = null;
+
+let creatorApp = null;
+let creatorAuth = null;
+
+let activeTab = "new";
+
+const $ = id => document.getElementById(id);
+
+const CATEGORIES = [
+  "Confectionery",
+  "Grocery - Food",
+  "Grocery - Non Food",
+  "Sweet Snacks",
+  "Beverages & Dairy",
+  "Health & Beauty",
+  "General Merchandise",
+  "Frozen"
+];
+
+
+function clean(v) {
+  return String(v ?? "").trim();
+}
+
+
+function safe(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+
+function message(id,text,type="") {
+  $(id).textContent = text || "";
+  $(id).className = "message " + type;
+}
+
+
+function friendly(error) {
+
+  const code = error?.code || "";
+
+  const messages = {
+
+    "auth/invalid-credential":
+      "Incorrect email or password.",
+
+    "auth/user-not-found":
+      "User account does not exist.",
+
+    "auth/wrong-password":
+      "Incorrect password.",
+
+    "auth/email-already-in-use":
+      "This email is already registered.",
+
+    "auth/weak-password":
+      "Password must contain at least 6 characters.",
+
+    "auth/api-key-not-valid.-please-pass-a-valid-api-key.":
+      "Firebase API key is invalid. Check Firebase Project Settings and Google Cloud API key restrictions.",
+
+    "auth/too-many-requests":
+      "Too many attempts. Please try later.",
+
+    "auth/network-request-failed":
+      "Network connection failed.",
+
+    "PERMISSION_DENIED":
+      "Firebase denied access. Check the Realtime Database security rules."
+
+  };
+
+  return messages[code] || error?.message || "An error occurred.";
+}
+
+
+function setBusy(button,busy,label) {
+
+  button.disabled = busy;
+
+  if (busy) {
+    button.dataset.oldText = button.textContent;
+    button.textContent = label || "Please wait...";
+  } else {
+    button.textContent =
+      button.dataset.oldText || button.textContent;
   }
-}</pre>
 
-          <b>5. Database URL:</b>
-          <code>https://sascohealthcard-default-rtdb.europe-west1.firebasedatabase.app</code><br><br>
+}
 
-          <b>Important:</b> GitHub Pages hosts this HTML file, but it cannot publish Firebase
-          security rules. You must publish the rules once in Firebase Console.
-        </div>
-      </details>
-    </div>
-  </section>
 
-  <!-- APPLICATION -->
-  <section id="appView" class="app hidden">
-    <header class="topbar">
-      <div class="top-brand">
-        <div class="brand-mark">SP</div>
-        <span>SASCO PALM <span style="font-weight:500;color:#bbcee5">| Operations Portal</span></span>
-      </div>
-      <div class="top-user">
-        <div class="user-info">
-          <strong id="headerName">User</strong>
-          <span id="headerRole">Role</span>
-        </div>
-        <button id="logoutButton" class="logout">Sign out</button>
-      </div>
-    </header>
+function isAdmin() {
 
-    <main class="layout">
-      <div class="page-head">
-        <div>
-          <h2 id="welcomeTitle">Operations Dashboard</h2>
-          <p id="welcomeSubtitle">Submit and review store information.</p>
-        </div>
-        <div class="status-pill">● Connected to Firebase</div>
-      </div>
+  return currentProfile?.role === "Admin" &&
+         currentProfile?.active === true;
 
-      <section class="stats">
-        <div class="stat">
-          <span id="statOneLabel">My submissions</span>
-          <strong id="statOne">0</strong>
-        </div>
-        <div class="stat">
-          <span>Items recorded</span>
-          <strong id="statTwo">0</strong>
-        </div>
-        <div class="stat">
-          <span>Access role</span>
-          <strong id="statThree" style="font-size:18px">—</strong>
-        </div>
-      </section>
+}
 
-      <nav class="tabs" id="tabs">
-        <button class="tab active" data-tab="new">New Submission</button>
-        <button class="tab" data-tab="submissions">My Submissions</button>
-        <button class="tab hidden" id="allSubmissionsTab" data-tab="all">All Submissions</button>
-        <button class="tab hidden" id="usersTab" data-tab="users">User Management</button>
-      </nav>
 
-      <!-- NEW SUBMISSION -->
-      <section id="tab-new" class="panel">
-        <div class="panel-head">
-          <div>
-            <h3>Weekly Expiry Monitoring Submission</h3>
-            <p>Enter the store details and add the items being reported.</p>
-          </div>
-          <span class="tag">Firebase save</span>
-        </div>
+function showView(loggedIn) {
 
-        <form id="submissionForm">
-          <div class="grid-3">
-            <div class="field">
-              <label for="storeCode">Store Code *</label>
-              <input id="storeCode" required placeholder="e.g. 0123">
-            </div>
-            <div class="field">
-              <label for="storeName">Store Name *</label>
-              <input id="storeName" required placeholder="Store name">
-            </div>
-            <div class="field">
-              <label for="category">Category *</label>
-              <select id="category" required>
-                <option value="">Select category</option>
-                <option>Confectionery</option>
-                <option>Grocery - Food</option>
-                <option>Grocery - Non Food</option>
-                <option>Sweet Snacks</option>
-                <option>Beverages &amp; Dairy</option>
-                <option>Health &amp; Beauty</option>
-                <option>General Merchandise</option>
-                <option>Frozen</option>
-              </select>
-            </div>
-          </div>
+  $("loginView").classList.toggle("hidden",loggedIn);
 
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:24px 0 10px">
-            <div>
-              <b style="color:var(--navy)">Items</b>
-              <div class="help" style="margin:4px 0 0">Add one row for each expiry item. Quantity must be greater than zero.</div>
-            </div>
-            <button class="btn secondary" type="button" id="addItemButton">+ Add item</button>
-          </div>
+  $("appView").classList.toggle("hidden",!loggedIn);
 
-          <div class="table-wrap">
-            <table class="item-table">
-              <thead>
-                <tr>
-                  <th style="width:21%">Barcode</th>
-                  <th style="width:31%">Item description</th>
-                  <th style="width:14%">Quantity</th>
-                  <th style="width:24%">Expiry date</th>
-                  <th style="width:10%">Remove</th>
-                </tr>
-              </thead>
-              <tbody id="itemRows"></tbody>
-            </table>
-          </div>
+}
 
-          <div class="field" style="margin-top:17px">
-            <label for="remarks">Remarks (optional)</label>
-            <textarea id="remarks" rows="2" placeholder="Add comments or observations"></textarea>
-          </div>
 
-          <div class="form-actions">
-            <button type="reset" class="btn secondary">Clear form</button>
-            <button id="submitButton" class="btn primary" type="submit">Submit to Firebase</button>
-          </div>
-          <div id="submitMessage" class="message" aria-live="polite"></div>
-        </form>
-      </section>
+function stopListeners() {
 
-      <!-- MY SUBMISSIONS -->
-      <section id="tab-submissions" class="panel hidden">
-        <div class="panel-head">
-          <div>
-            <h3>My Submissions</h3>
-            <p>Your submitted records, synchronized from Firebase.</p>
-          </div>
-          <button class="btn secondary" id="refreshMine">Refresh</button>
-        </div>
-        <div id="mineTable" class="empty">Loading submissions…</div>
-      </section>
+  if (stopUsers) {
+    stopUsers();
+    stopUsers = null;
+  }
 
-      <!-- ALL SUBMISSIONS -->
-      <section id="tab-all" class="panel hidden">
-        <div class="panel-head">
-          <div>
-            <h3>All Submissions</h3>
-            <p>Administrator view of all submitted records.</p>
-          </div>
-          <div class="toolbar">
-            <input id="submissionSearch" placeholder="Search store, user, category">
-            <button class="btn secondary" id="exportCsv">Export CSV</button>
-          </div>
-        </div>
-        <div id="allTable" class="empty">Loading all submissions…</div>
-      </section>
+  if (stopSubmissions) {
+    stopSubmissions();
+    stopSubmissions = null;
+  }
 
-      <!-- USER MANAGEMENT -->
-      <section id="tab-users" class="panel hidden">
-        <div class="panel-head">
-          <div>
-            <h3>User Management</h3>
-            <p>Create and manage Admin, Area Manager and Store access.</p>
-          </div>
-          <button id="addUserButton" class="btn primary">+ Create user</button>
-        </div>
+}
 
-        <div class="toolbar" style="margin-bottom:14px">
-          <input id="userSearch" placeholder="Search name, email, username or store">
-          <select id="userStatusFilter">
-            <option value="all">All users</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
-        <div id="usersTable" class="empty">Loading users…</div>
-        <p class="help">
-          Password reset sends a secure reset link to the user's email. Removing a user
-          here deactivates portal access. Permanent Firebase Authentication account
-          deletion requires a trusted server-side Firebase Admin SDK.
-        </p>
-      </section>
-    </main>
 
-    <div class="footer">SASCO Palm · Secure operations portal · Data is stored in your Firebase project.</div>
-  </section>
+/* =========================================
+   AUTOMATIC FIRST ADMIN REGISTRATION
+========================================= */
 
-  <!-- USER MODAL -->
-  <div id="userModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <h3 id="userModalTitle">Create user</h3>
-      <form id="userForm">
-        <input type="hidden" id="editUid">
-        <div class="grid-2">
-          <div class="field">
-            <label for="userFullName">Full name *</label>
-            <input id="userFullName" required>
-          </div>
-          <div class="field">
-            <label for="userName">Username</label>
-            <input id="userName" placeholder="Optional short name">
-          </div>
-          <div class="field">
-            <label for="userEmail">Email address *</label>
-            <input id="userEmail" type="email" required>
-          </div>
-          <div class="field" id="passwordField">
-            <label for="userPassword">Temporary password *</label>
-            <input id="userPassword" type="password" minlength="6" autocomplete="new-password">
-            <small>At least 6 characters. The user can reset it by email.</small>
-          </div>
-          <div class="field">
-            <label for="userRole">Role *</label>
-            <select id="userRole" required>
-              <option>Area Manager</option>
-              <option>Store</option>
-              <option>Admin</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="userArea">Area / Region</label>
-            <input id="userArea" placeholder="Area or region">
-          </div>
-          <div class="field">
-            <label for="userStoreCode">Store code</label>
-            <input id="userStoreCode" placeholder="Required for Store role">
-          </div>
-          <div class="field">
-            <label for="userActive">Account status</label>
-            <select id="userActive">
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
-        </div>
-        <div id="userFormMessage" class="message" aria-live="polite"></div>
-        <div class="modal-actions">
-          <button type="button" id="cancelUserModal" class="btn secondary">Cancel</button>
-          <button id="saveUserButton" type="submit" class="btn primary">Save user</button>
-        </div>
-      </form>
-    </div>
-  </div>
+async function loadProfile(user) {
 
-  <!-- SUBMISSION DETAILS MODAL -->
-  <div id="detailModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <h3>Submission details</h3>
-        <button class="btn secondary" id="closeDetails">Close</button>
-      </div>
-      <div id="detailContent"></div>
-    </div>
-  </div>
+  const profileRef = ref(db,"users/" + user.uid);
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  let snapshot = await get(profileRef);
 
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-    import {
-      getAuth,
-      onAuthStateChanged,
-      signInWithEmailAndPassword,
-      signOut,
-      sendPasswordResetEmail,
-      sendEmailVerification,
-      createUserWithEmailAndPassword,
-      deleteUser
-    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-    import {
-      getDatabase,
-      ref,
-      get,
-      set,
-      push,
-      onValue,
-      update
-    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js';
+  if (!snapshot.exists()) {
 
-    // Firebase project configuration.
-    const firebaseConfig = {
-      apiKey: 'AIzaSyDWRj3S3GUM-9zqCal4COE0Kd-LQRYlcLCU',
-      authDomain: 'sascohealthcard.firebaseapp.com',
-      databaseURL: 'https://sascohealthcard-default-rtdb.europe-west1.firebasedatabase.app',
-      projectId: 'sascohealthcard',
-      storageBucket: 'sascohealthcard.firebasestorage.app',
-      messagingSenderId: '1098015432641',
-      appId: '1:1098015432641:web:5dbcca1f4792779198d940',
-      measurementId: 'G-01L8NLB2QV'
+    const email = clean(user.email).toLowerCase();
+
+    if (email !== FIRST_ADMIN_EMAIL) {
+
+      throw new Error(
+        "Your user profile is not registered. Contact the SASCO administrator."
+      );
+
+    }
+
+    if (!user.emailVerified) {
+
+      await sendEmailVerification(user);
+
+      throw new Error(
+        "A verification email has been sent to " +
+        FIRST_ADMIN_EMAIL +
+        ". Verify your email, then sign in again."
+      );
+
+    }
+
+    // Refresh the Firebase authentication token.
+    await user.getIdToken(true);
+
+    const adminProfile = {
+
+      email: FIRST_ADMIN_EMAIL,
+
+      fullName: "SASCO Administrator",
+
+      username: "admin",
+
+      role: "Admin",
+
+      active: true,
+
+      area: "",
+
+      storeCode: "",
+
+      storeName: "",
+
+      deleted: false,
+
+      createdAt: new Date().toISOString(),
+
+      createdBy: "first-admin-registration"
+
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
+    await set(profileRef,adminProfile);
 
-    let currentUser = null;
-    let currentProfile = null;
-    let usersCache = {};
-    let submissionsCache = [];
-    let stopUsers = null;
-    let stopSubmissions = null;
-    let creatorApp = null;
-    let creatorAuth = null;
-    let activeTab = 'new';
+    snapshot = await get(profileRef);
 
-    const $ = id => document.getElementById(id);
-    const ADMIN = 'Admin';
-    const FIRST_ADMIN_EMAIL = 'opsadmin@sasco.com.sa';
+  }
 
-    const CATEGORIES = [
-      'Confectionery',
-      'Grocery - Food',
-      'Grocery - Non Food',
-      'Sweet Snacks',
-      'Beverages & Dairy',
-      'Health & Beauty',
-      'General Merchandise',
-      'Frozen'
-    ];
+  const profile = snapshot.val();
 
-    const escapeHtml = value =>
-      String(value ?? '').replace(/[&<>"']/g, c => ({
-        '&':'&amp;',
-        '<':'&lt;',
-        '>':'&gt;',
-        '"':'&quot;',
-        "'":'&#39;'
-      }[c]));
+  if (!profile || profile.active !== true ||
+      profile.deleted === true) {
 
-    const fmtDate = value => {
-      try { return new Date(value).toLocaleString(); }
-      catch { return String(value || ''); }
-    };
+    throw new Error(
+      "Your account is inactive. Contact your administrator."
+    );
 
-    function toast(message, type='ok') {
-      const el = $('toast');
-      el.textContent = message;
-      el.className = 'toast ' + (type === 'error' ? 'error' : 'ok');
-      clearTimeout(toast.timer);
-      toast.timer = setTimeout(() => el.classList.add('hidden'), 4200);
+  }
+
+  if (!["Admin","Area Manager","Store"].includes(profile.role)) {
+
+    throw new Error("Your account has no valid role.");
+
+  }
+
+  return profile;
+
+}
+
+
+/* =========================================
+   LOGIN
+========================================= */
+
+$("loginForm").addEventListener("submit",async e=>{
+
+  e.preventDefault();
+
+  const email = clean($("loginEmail").value).toLowerCase();
+
+  const password = $("loginPassword").value;
+
+  setBusy($("loginButton"),true,"Signing in...");
+
+  message("loginMessage","");
+
+  try {
+
+    await signInWithEmailAndPassword(auth,email,password);
+
+  } catch(error) {
+
+    message("loginMessage",friendly(error),"error");
+
+  } finally {
+
+    setBusy($("loginButton"),false);
+
+  }
+
+});
+
+
+/* FORGOT PASSWORD */
+
+$("forgotPassword").addEventListener("click",async()=>{
+
+  const email = clean($("loginEmail").value).toLowerCase();
+
+  if (!email) {
+
+    message(
+      "loginMessage",
+      "Please enter your email address first.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  try {
+
+    await sendPasswordResetEmail(auth,email);
+
+    message(
+      "loginMessage",
+      "Password reset link sent. Please check your email.",
+      "ok"
+    );
+
+  } catch(error) {
+
+    message("loginMessage",friendly(error),"error");
+
+  }
+
+});
+
+
+/* =========================================
+   AUTHENTICATION SESSION
+========================================= */
+
+async function enterPortal(user) {
+
+  try {
+
+    currentProfile = await loadProfile(user);
+
+    currentUser = user;
+
+    $("headerUser").textContent =
+      currentProfile.fullName + " | " + currentProfile.role;
+
+    $("welcomeTitle").textContent =
+      "Welcome, " + currentProfile.fullName;
+
+    $("statRole").textContent =
+      currentProfile.role;
+
+    $("allTab").classList.toggle("hidden",!isAdmin());
+
+    $("usersTab").classList.toggle("hidden",!isAdmin());
+
+    if (currentProfile.role === "Store") {
+
+      $("storeCode").value = currentProfile.storeCode || "";
+
+      $("storeName").value = currentProfile.storeName || "";
+
+      $("storeCode").readOnly = true;
+
+      $("storeName").readOnly = true;
+
     }
 
-    function setMessage(id, message, type='') {
-      const el = $(id);
-      if (!el) return;
-      el.textContent = message || '';
-      el.className = 'message ' + type;
+    showView(true);
+
+    startListeners();
+
+    openTab("new");
+
+  } catch(error) {
+
+    await signOut(auth);
+
+    currentUser = null;
+
+    currentProfile = null;
+
+    showView(false);
+
+    message("loginMessage",friendly(error),"error");
+
+  }
+
+}
+
+
+onAuthStateChanged(auth,async user=>{
+
+  stopListeners();
+
+  if (!user) {
+
+    currentUser = null;
+
+    currentProfile = null;
+
+    showView(false);
+
+    return;
+
+  }
+
+  showView(false);
+
+  await enterPortal(user);
+
+});
+
+
+/* =========================================
+   SIGN OUT
+========================================= */
+
+$("logoutButton").addEventListener("click",async()=>{
+
+  stopListeners();
+
+  await signOut(auth);
+
+  currentUser = null;
+
+  currentProfile = null;
+
+  showView(false);
+
+});
+
+
+/* =========================================
+   TABS
+========================================= */
+
+function openTab(name) {
+
+  activeTab = name;
+
+  ["new","mine","all","users"].forEach(n=>{
+
+    $(n+"Panel").classList.toggle("hidden",n!==name);
+
+  });
+
+  document.querySelectorAll(".tab").forEach(b=>{
+
+    b.classList.toggle(
+      "active",
+      b.dataset.tab === name
+    );
+
+  });
+
+  if (name === "mine") renderMine();
+
+  if (name === "all") renderAll();
+
+  if (name === "users") renderUsers();
+
+}
+
+
+document.querySelectorAll("[data-tab]").forEach(button=>{
+
+  button.addEventListener("click",()=>{
+
+    if (!button.classList.contains("hidden")) {
+
+      openTab(button.dataset.tab);
+
     }
 
-    function setBusy(button, busy, label) {
-      if (!button) return;
-      button.disabled = busy;
-      if (busy) {
-        button.dataset.oldText = button.textContent;
-        button.textContent = label || 'Please wait…';
-      } else if (button.dataset.oldText) {
-        button.textContent = button.dataset.oldText;
-        delete button.dataset.oldText;
-      }
-    }
+  });
 
-    function showView(isLoggedIn) {
-      $('loginView').classList.toggle('hidden', isLoggedIn);
-      $('appView').classList.toggle('hidden', !isLoggedIn);
-    }
+});
 
-    function isAdmin() {
-      return !!currentProfile &&
-        currentProfile.role === ADMIN &&
-        currentProfile.active === true;
-    }
 
-    function clean(value) {
-      return String(value ?? '').trim();
-    }
+/* =========================================
+   FIREBASE DATA LISTENERS
+========================================= */
 
-    function profileLabel() {
-      return currentProfile?.fullName ||
-        currentProfile?.username ||
-        currentUser?.email ||
-        'User';
-    }
+function startListeners() {
 
-    function showTab(tab) {
-      activeTab = tab;
+  const userPath = isAdmin()
+    ? "users"
+    : "users/" + currentUser.uid;
 
-      document.querySelectorAll('.tab').forEach(b =>
-        b.classList.toggle('active', b.dataset.tab === tab)
-      );
+  stopUsers = onValue(ref(db,userPath),snapshot=>{
 
-      ['new','submissions','all','users'].forEach(name =>
-        $('tab-' + name).classList.toggle('hidden', name !== tab)
-      );
+    const data = snapshot.val() || {};
 
-      if (tab === 'submissions') renderMine();
-      if (tab === 'all') renderAll();
-      if (tab === 'users') renderUsers();
-    }
+    usersCache = isAdmin()
+      ? data
+      : {[currentUser.uid]:data};
 
-    async function stopListeners() {
-      if (stopUsers) {
-        stopUsers();
-        stopUsers = null;
-      }
-      if (stopSubmissions) {
-        stopSubmissions();
-        stopSubmissions = null;
-      }
-    }
+    if (activeTab === "users") renderUsers();
 
-    // Automatically create the first Admin profile for the approved email.
-    async function loadUserProfile(user) {
-      const profileRef = ref(db, 'users/' + user.uid);
-      const snap = await get(profileRef);
+  },error=>{
 
-      if (!snap.exists()) {
-        const signedInEmail = String(user.email || '').trim().toLowerCase();
+    console.error(error);
 
-        if (signedInEmail !== FIRST_ADMIN_EMAIL) {
-          throw new Error(
-            'Your profile is missing. Ask the SASCO administrator to create your Area Manager or Store account.'
-          );
-        }
+  });
 
-        if (!user.emailVerified) {
-          await sendEmailVerification(user);
-          throw new Error(
-            'A verification email was sent to ' + FIRST_ADMIN_EMAIL +
-            '. Open that email, verify your address, then sign in again. Your Admin profile will be created automatically.'
-          );
-        }
 
-        // Refresh the token so the email_verified claim is current.
-        await user.getIdToken(true);
+  const submissionPath = isAdmin()
+    ? "submissions"
+    : "submissions/" + currentUser.uid;
 
-        const firstAdminProfile = {
-          email: FIRST_ADMIN_EMAIL,
-          fullName: 'SASCO Administrator',
-          username: 'admin',
-          role: 'Admin',
-          active: true,
-          area: '',
-          storeCode: '',
-          storeName: '',
-          deleted: false,
-          createdAt: new Date().toISOString(),
-          createdBy: 'first-admin-bootstrap'
-        };
+  stopSubmissions = onValue(ref(db,submissionPath),snapshot=>{
 
-        await set(profileRef, firstAdminProfile);
-        return firstAdminProfile;
-      }
+    const data = snapshot.val() || {};
 
-      const profile = snap.val();
+    let records = [];
 
-      if (profile.active !== true || profile.deleted === true) {
-        throw new Error('Your account is inactive. Contact your administrator.');
-      }
+    if (isAdmin()) {
 
-      if (!['Admin','Area Manager','Store'].includes(profile.role)) {
-        throw new Error('Your account has no valid portal role. Contact your administrator.');
-      }
+      Object.entries(data).forEach(([uid,items])=>{
 
-      return profile;
-    }
+        Object.entries(items || {}).forEach(([id,record])=>{
 
-    async function enterPortal(user) {
-      try {
-        currentProfile = await loadUserProfile(user);
-        currentUser = user;
-
-        $('headerName').textContent = profileLabel();
-        $('headerRole').textContent =
-          currentProfile.role + (currentProfile.area ? ' · ' + currentProfile.area : '');
-
-        $('welcomeTitle').textContent =
-          'Welcome, ' + (currentProfile.fullName || currentProfile.username || 'User');
-
-        $('welcomeSubtitle').textContent =
-          currentProfile.role === ADMIN
-            ? 'Manage users and review submissions across the network.'
-            : 'Submit weekly expiry monitoring information for your store or area.';
-
-        $('statThree').textContent = currentProfile.role;
-        $('allSubmissionsTab').classList.toggle('hidden', !isAdmin());
-        $('usersTab').classList.toggle('hidden', !isAdmin());
-        $('statOneLabel').textContent = isAdmin() ? 'Total submissions' : 'My submissions';
-
-        if (currentProfile.role === 'Store' && currentProfile.storeCode) {
-          $('storeCode').value = currentProfile.storeCode;
-          $('storeCode').readOnly = true;
-        } else {
-          $('storeCode').readOnly = false;
-        }
-
-        if (currentProfile.role === 'Store' && currentProfile.storeName) {
-          $('storeName').value = currentProfile.storeName;
-          $('storeName').readOnly = true;
-        } else {
-          $('storeName').readOnly = false;
-        }
-
-        showView(true);
-        listenData();
-        showTab('new');
-
-      } catch (err) {
-        await signOut(auth);
-        showView(false);
-        setMessage('loginMessage', err.message || 'Unable to load your profile.', 'error');
-      }
-    }
-
-    function listenData() {
-      stopListeners();
-
-      const userPath = isAdmin() ? 'users' : 'users/' + currentUser.uid;
-
-      stopUsers = onValue(ref(db, userPath), snap => {
-        const val = snap.val() || {};
-        usersCache = isAdmin() ? val : {[currentUser.uid]: val};
-        if (activeTab === 'users') renderUsers();
-      }, err => toast('Could not load users: ' + err.message, 'error'));
-
-      const submissionPath = isAdmin()
-        ? 'submissions'
-        : 'submissions/' + currentUser.uid;
-
-      stopSubmissions = onValue(ref(db, submissionPath), snap => {
-        const val = snap.val() || {};
-        let list = [];
-
-        if (isAdmin()) {
-          Object.entries(val).forEach(([uid, records]) => {
-            Object.entries(records || {}).forEach(([id, record]) => {
-              list.push({...record, id, ownerUid:uid});
-            });
+          records.push({
+            ...record,
+            id,
+            ownerUid:uid
           });
-        } else {
-          Object.entries(val).forEach(([id, record]) => {
-            list.push({...record, id, ownerUid:currentUser.uid});
-          });
-        }
 
-        list.sort((a,b) =>
-          Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)
-        );
+        });
 
-        submissionsCache = list;
-        updateStats();
-
-        if (activeTab === 'submissions') renderMine();
-        if (activeTab === 'all') renderAll();
-
-      }, err => toast('Could not load submissions: ' + err.message, 'error'));
-    }
-
-    function updateStats() {
-      $('statOne').textContent = submissionsCache.length;
-      $('statTwo').textContent = submissionsCache.reduce(
-        (sum, s) => sum + (Array.isArray(s.items) ? s.items.length : 0), 0
-      );
-    }
-
-    function addItemRow(item={}) {
-      const tr = document.createElement('tr');
-
-      tr.innerHTML = `
-        <td><input class="barcode" maxlength="60" placeholder="Barcode" value="${escapeHtml(item.barcode || '')}" required></td>
-        <td><input class="desc" maxlength="180" placeholder="Item description" value="${escapeHtml(item.description || '')}" required></td>
-        <td><input class="qty" type="number" min="1" step="1" placeholder="Qty" value="${escapeHtml(item.qty ?? '')}" required></td>
-        <td><input class="date" type="date" value="${escapeHtml(item.expiryDate || '')}" required></td>
-        <td><button type="button" class="mini red remove-row">Remove</button></td>
-      `;
-
-      tr.querySelector('.remove-row').addEventListener('click', () => {
-        tr.remove();
-        if (!$('itemRows').children.length) addItemRow();
       });
 
-      $('itemRows').appendChild(tr);
-    }
+    } else {
 
-    function getItemRows() {
-      return [...$('itemRows').querySelectorAll('tr')].map(tr => ({
-        barcode: clean(tr.querySelector('.barcode').value),
-        description: clean(tr.querySelector('.desc').value),
-        qty: Number(tr.querySelector('.qty').value),
-        expiryDate: tr.querySelector('.date').value
-      }));
-    }
+      Object.entries(data).forEach(([id,record])=>{
 
-    async function saveSubmission(event) {
-      event.preventDefault();
-
-      if (!currentUser || !currentProfile?.active) return;
-
-      const items = getItemRows();
-
-      if (!items.length || items.some(x =>
-        !x.barcode ||
-        !x.description ||
-        !Number.isInteger(x.qty) ||
-        x.qty <= 0 ||
-        !x.expiryDate
-      )) {
-        setMessage(
-          'submitMessage',
-          'Complete every item row. Quantity must be a whole number greater than zero.',
-          'error'
-        );
-        return;
-      }
-
-      const storeCode = clean($('storeCode').value);
-      const storeName = clean($('storeName').value);
-      const category = $('category').value;
-
-      if (!storeCode || !storeName || !CATEGORIES.includes(category)) {
-        setMessage('submitMessage','Enter Store Code, Store Name and select a valid category.','error');
-        return;
-      }
-
-      const btn = $('submitButton');
-      setBusy(btn, true, 'Saving to Firebase…');
-      setMessage('submitMessage', '');
-
-      const now = Date.now();
-
-      const record = {
-        uid: currentUser.uid,
-        submittedBy: profileLabel(),
-        submittedByEmail: currentUser.email || '',
-        role: currentProfile.role,
-        area: currentProfile.area || '',
-        storeCode,
-        storeName,
-        category,
-        remarks: clean($('remarks').value),
-        items,
-        itemCount: items.length,
-        createdAtMs: now,
-        createdAt: new Date(now).toISOString(),
-        status: 'Submitted'
-      };
-
-      try {
-        const newRef = push(ref(db, 'submissions/' + currentUser.uid));
-        await set(newRef, record);
-
-        $('submissionForm').reset();
-        $('itemRows').innerHTML = '';
-        addItemRow();
-
-        if (currentProfile.role === 'Store' && currentProfile.storeCode) {
-          $('storeCode').value = currentProfile.storeCode;
-          $('storeCode').readOnly = true;
-        }
-
-        if (currentProfile.role === 'Store' && currentProfile.storeName) {
-          $('storeName').value = currentProfile.storeName;
-          $('storeName').readOnly = true;
-        }
-
-        setMessage('submitMessage', 'Submission saved successfully to Firebase.', 'ok');
-        toast('Submission saved successfully.');
-
-      } catch (err) {
-        setMessage('submitMessage', firebaseError(err), 'error');
-      } finally {
-        setBusy(btn, false);
-      }
-    }
-
-    function renderSubmissionTable(records, container, adminView=false) {
-      if (!records.length) {
-        container.innerHTML = '<div class="empty">No submissions found.</div>';
-        return;
-      }
-
-      const rows = records.map(s => `
-        <tr>
-          <td>
-            <strong>${escapeHtml(s.storeCode || '')}</strong>
-            <div class="muted">${escapeHtml(s.storeName || '')}</div>
-          </td>
-          <td>${escapeHtml(s.category || '')}</td>
-          <td>${escapeHtml(s.itemCount ?? s.items?.length ?? 0)}</td>
-          ${adminView ? `
-            <td>
-              ${escapeHtml(s.submittedBy || '')}
-              <div class="muted">${escapeHtml(s.submittedByEmail || '')}</div>
-            </td>
-          ` : ''}
-          <td>${escapeHtml(fmtDate(s.createdAt || s.createdAtMs))}</td>
-          <td><span class="tag active">${escapeHtml(s.status || 'Submitted')}</span></td>
-          <td>
-            <button class="mini" data-view="${escapeHtml(s.ownerUid + '/' + s.id)}">View</button>
-          </td>
-        </tr>
-      `).join('');
-
-      container.innerHTML = `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Store</th>
-                <th>Category</th>
-                <th>Items</th>
-                ${adminView ? '<th>Submitted by</th>' : ''}
-                <th>Submitted at</th>
-                <th>Status</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      `;
-
-      container.querySelectorAll('[data-view]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const [uid,id] = btn.dataset.view.split('/');
-          const record = submissionsCache.find(x => x.ownerUid === uid && x.id === id);
-          if (record) showSubmissionDetails(record);
+        records.push({
+          ...record,
+          id,
+          ownerUid:currentUser.uid
         });
+
       });
+
     }
 
-    function renderMine() {
-      renderSubmissionTable(
-        submissionsCache.filter(x => x.ownerUid === currentUser.uid),
-        $('mineTable'),
-        false
-      );
+    records.sort((a,b)=>
+      Number(b.createdAtMs || 0) -
+      Number(a.createdAtMs || 0)
+    );
+
+    submissionsCache = records;
+
+    updateStats();
+
+    renderMine();
+
+    if (isAdmin()) renderAll();
+
+  },error=>{
+
+    console.error(error);
+
+  });
+
+}
+
+
+function updateStats() {
+
+  $("statSubmissions").textContent =
+    submissionsCache.length;
+
+  $("statItems").textContent =
+    submissionsCache.reduce(
+      (total,item)=>
+        total + (item.items?.length || 0),0
+    );
+
+}
+
+
+/* =========================================
+   ITEM INPUTS
+========================================= */
+
+function addItemRow(item={}) {
+
+  const row = document.createElement("div");
+
+  row.className = "item-row";
+
+  row.innerHTML = `
+
+    <input class="barcode"
+      placeholder="Barcode"
+      value="${safe(item.barcode || "")}" required>
+
+    <input class="description"
+      placeholder="Item description"
+      value="${safe(item.description || "")}" required>
+
+    <input class="quantity"
+      type="number" min="1" step="1"
+      placeholder="Qty"
+      value="${safe(item.qty || "")}" required>
+
+    <input class="expiry"
+      type="date"
+      value="${safe(item.expiryDate || "")}" required>
+
+    <button type="button" class="danger removeRow">
+      Remove
+    </button>
+
+  `;
+
+  row.querySelector(".removeRow").onclick=()=>{
+
+    row.remove();
+
+    if (!$("itemRows").children.length) {
+      addItemRow();
     }
 
-    function renderAll() {
-      if (!isAdmin()) return;
+  };
 
-      const query = clean($('submissionSearch').value).toLowerCase();
+  $("itemRows").appendChild(row);
 
-      const records = submissionsCache.filter(s =>
-        [s.storeCode,s.storeName,s.category,s.submittedBy,s.submittedByEmail,s.area]
-          .join(' ')
-          .toLowerCase()
-          .includes(query)
-      );
+}
 
-      renderSubmissionTable(records, $('allTable'), true);
+
+$("addItem").addEventListener("click",()=>addItemRow());
+
+addItemRow();
+
+
+function readItems() {
+
+  return [...$("itemRows").children].map(row=>({
+
+    barcode:clean(row.querySelector(".barcode").value),
+
+    description:clean(row.querySelector(".description").value),
+
+    qty:Number(row.querySelector(".quantity").value),
+
+    expiryDate:row.querySelector(".expiry").value
+
+  }));
+
+}
+
+
+/* =========================================
+   SAVE EXPIRY SUBMISSION
+========================================= */
+
+$("submissionForm").addEventListener("submit",async e=>{
+
+  e.preventDefault();
+
+  if (!currentUser || !currentProfile.active) return;
+
+  const items = readItems();
+
+  if (
+    !items.length ||
+    items.some(i=>
+      !i.barcode ||
+      !i.description ||
+      !Number.isInteger(i.qty) ||
+      i.qty<=0 ||
+      !i.expiryDate
+    )
+  ) {
+
+    message(
+      "submitMessage",
+      "Complete all item details. Quantity must be greater than zero.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const storeCode = clean($("storeCode").value);
+
+  const storeName = clean($("storeName").value);
+
+  const category = $("category").value;
+
+  if (!storeCode || !storeName || !CATEGORIES.includes(category)) {
+
+    message(
+      "submitMessage",
+      "Enter Store Code, Store Name and Category.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const now = Date.now();
+
+  const record = {
+
+    uid:currentUser.uid,
+
+    submittedBy:currentProfile.fullName,
+
+    submittedByEmail:currentUser.email,
+
+    role:currentProfile.role,
+
+    area:currentProfile.area || "",
+
+    storeCode,
+
+    storeName,
+
+    category,
+
+    remarks:clean($("remarks").value),
+
+    items,
+
+    itemCount:items.length,
+
+    status:"Submitted",
+
+    createdAt:new Date(now).toISOString(),
+
+    createdAtMs:now
+
+  };
+
+  setBusy($("submitButton"),true,"Saving...");
+
+  try {
+
+    const recordRef = push(
+      ref(db,"submissions/" + currentUser.uid)
+    );
+
+    await set(recordRef,record);
+
+    $("submissionForm").reset();
+
+    $("itemRows").innerHTML="";
+
+    addItemRow();
+
+    if (currentProfile.role === "Store") {
+
+      $("storeCode").value=currentProfile.storeCode || "";
+
+      $("storeName").value=currentProfile.storeName || "";
+
     }
 
-    function showSubmissionDetails(s) {
-      const itemRows = (s.items || []).map(i => `
-        <tr>
-          <td>${escapeHtml(i.barcode)}</td>
-          <td>${escapeHtml(i.description)}</td>
-          <td>${escapeHtml(i.qty)}</td>
-          <td>${escapeHtml(i.expiryDate)}</td>
-        </tr>
-      `).join('');
+    message(
+      "submitMessage",
+      "Submission saved successfully in Firebase.",
+      "ok"
+    );
 
-      $('detailContent').innerHTML = `
-        <div class="grid-2" style="margin-bottom:14px">
-          <div><small class="muted">Store</small><div><b>${escapeHtml(s.storeCode)} — ${escapeHtml(s.storeName)}</b></div></div>
-          <div><small class="muted">Category</small><div><b>${escapeHtml(s.category)}</b></div></div>
-          <div><small class="muted">Submitted by</small><div>${escapeHtml(s.submittedBy)} (${escapeHtml(s.role)})</div></div>
-          <div><small class="muted">Date</small><div>${escapeHtml(fmtDate(s.createdAt))}</div></div>
-          <div><small class="muted">Area</small><div>${escapeHtml(s.area || '—')}</div></div>
-          <div><small class="muted">Remarks</small><div>${escapeHtml(s.remarks || '—')}</div></div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Barcode</th><th>Description</th><th>Qty</th><th>Expiry</th></tr></thead>
-            <tbody>${itemRows || '<tr><td colspan="4">No items</td></tr>'}</tbody>
-          </table>
-        </div>
-      `;
+  } catch(error) {
 
-      $('detailModal').classList.remove('hidden');
-    }
+    message("submitMessage",friendly(error),"error");
 
-    function renderUsers() {
-      if (!isAdmin()) return;
+  } finally {
 
-      const query = clean($('userSearch').value).toLowerCase();
-      const status = $('userStatusFilter').value;
+    setBusy($("submitButton"),false);
 
-      const list = Object.entries(usersCache)
-        .map(([uid,u]) => ({...u, uid}))
-        .filter(u => {
-          const matches = [
-            u.fullName,u.username,u.email,u.role,u.area,u.storeCode
-          ].join(' ').toLowerCase().includes(query);
+  }
 
-          const active = u.active === true && u.deleted !== true;
+});
 
-          return matches &&
-            (status === 'all' || (status === 'active' ? active : !active));
-        })
-        .sort((a,b) => String(a.fullName || '').localeCompare(String(b.fullName || '')));
 
-      if (!list.length) {
-        $('usersTable').innerHTML = '<div class="empty">No users match this search.</div>';
-        return;
-      }
+/* =========================================
+   DISPLAY SUBMISSIONS
+========================================= */
 
-      const rows = list.map(u => `
-        <tr>
-          <td>
-            <strong>${escapeHtml(u.fullName || '')}</strong>
-            <div class="muted">${escapeHtml(u.username || '')}</div>
-          </td>
-          <td>${escapeHtml(u.email || '')}</td>
-          <td><span class="tag">${escapeHtml(u.role || '')}</span></td>
-          <td>${escapeHtml(u.area || '—')}<div class="muted">${escapeHtml(u.storeCode || '')}</div></td>
-          <td>
-            <span class="tag ${u.active === true && u.deleted !== true ? 'active':'inactive'}">
-              ${u.active === true && u.deleted !== true ? 'Active':'Inactive'}
-            </span>
-          </td>
-          <td>
-            <div class="row-actions">
-              <button class="mini" data-edit="${escapeHtml(u.uid)}">Edit</button>
-              <button class="mini" data-reset="${escapeHtml(u.uid)}">Reset password</button>
-              <button class="mini ${u.active === true && u.deleted !== true ? 'red':'green'}" data-toggle="${escapeHtml(u.uid)}">
-                ${u.active === true && u.deleted !== true ? 'Deactivate':'Activate'}
-              </button>
-              <button class="mini red" data-delete="${escapeHtml(u.uid)}">Remove</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
+function renderTable(records,container,admin=false) {
 
-      $('usersTable').innerHTML = `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name / username</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Area / Store</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </div>
-      `;
+  if (!records.length) {
 
-      $('usersTable').querySelectorAll('[data-edit]').forEach(b =>
-        b.addEventListener('click', () => openUserModal(b.dataset.edit))
-      );
-      $('usersTable').querySelectorAll('[data-reset]').forEach(b =>
-        b.addEventListener('click', () => resetUserPassword(b.dataset.reset))
-      );
-      $('usersTable').querySelectorAll('[data-toggle]').forEach(b =>
-        b.addEventListener('click', () => toggleUser(b.dataset.toggle))
-      );
-      $('usersTable').querySelectorAll('[data-delete]').forEach(b =>
-        b.addEventListener('click', () => softDeleteUser(b.dataset.delete))
-      );
-    }
+    container.innerHTML =
+      '<div class="empty">No submissions found.</div>';
 
-    function openUserModal(uid=null) {
-      const editing = !!uid;
-      const u = editing ? usersCache[uid] : {};
+    return;
 
-      $('userForm').reset();
-      $('editUid').value = uid || '';
-      $('userModalTitle').textContent = editing ? 'Edit user' : 'Create user';
-      $('userFullName').value = u.fullName || '';
-      $('userName').value = u.username || '';
-      $('userEmail').value = u.email || '';
-      $('userEmail').readOnly = editing;
-      $('userPassword').value = '';
-      $('passwordField').classList.toggle('hidden', editing);
-      $('userRole').value = u.role || 'Area Manager';
-      $('userArea').value = u.area || '';
-      $('userStoreCode').value = u.storeCode || '';
-      $('userActive').value = String(u.active !== false && u.deleted !== true);
+  }
 
-      setMessage('userFormMessage','');
-      $('userModal').classList.remove('hidden');
-    }
+  const rows=records.map(r=>`
 
-    function closeUserModal() {
-      $('userModal').classList.add('hidden');
-    }
+    <tr>
 
-    async function saveUser(event) {
-      event.preventDefault();
+      <td>
+        <b>${safe(r.storeCode)}</b><br>
+        ${safe(r.storeName)}
+      </td>
 
-      if (!isAdmin()) return;
+      <td>${safe(r.category)}</td>
 
-      const uid = $('editUid').value;
-      const fullName = clean($('userFullName').value);
-      const username = clean($('userName').value);
-      const email = clean($('userEmail').value).toLowerCase();
-      const role = $('userRole').value;
-      const area = clean($('userArea').value);
-      const storeCode = clean($('userStoreCode').value);
-      const active = $('userActive').value === 'true';
+      <td>${r.itemCount || 0}</td>
 
-      if (!fullName || !email || !['Admin','Area Manager','Store'].includes(role)) {
-        setMessage('userFormMessage','Enter a name, valid email and role.','error');
-        return;
-      }
+      ${admin ? `
+        <td>
+          ${safe(r.submittedBy)}
+          <br>${safe(r.submittedByEmail)}
+        </td>
+      ` : ""}
 
-      if (role === 'Store' && !storeCode) {
-        setMessage('userFormMessage','Store Code is required for a Store user.','error');
-        return;
-      }
+      <td>${safe(r.createdAt)}</td>
 
-      const btn = $('saveUserButton');
-      setBusy(btn,true,uid ? 'Updating…':'Creating…');
+      <td><span class="badge">Submitted</span></td>
 
-      try {
-        if (uid) {
-          await update(ref(db,'users/' + uid), {
-            fullName,
-            username,
-            role,
-            area,
-            storeCode,
-            active,
-            deleted:false,
-            updatedAt:new Date().toISOString()
-          });
-          toast('User profile updated.');
-        } else {
-          const password = $('userPassword').value;
+    </tr>
 
-          if (password.length < 6) {
-            throw new Error('Temporary password must be at least 6 characters.');
-          }
+  `).join("");
 
-          // A second Firebase Auth instance prevents logging out the Admin.
-          if (!creatorApp) {
-            creatorApp = initializeApp(firebaseConfig, 'SASCOUserCreator');
-            creatorAuth = getAuth(creatorApp);
-          }
+  container.innerHTML=`
 
-          const credential = await createUserWithEmailAndPassword(creatorAuth, email, password);
-          const newUid = credential.user.uid;
+    <div class="table-wrap">
 
-          try {
-            await set(ref(db,'users/' + newUid), {
-              fullName,
-              username,
-              email,
-              role,
-              area,
-              storeCode,
-              active,
-              deleted:false,
-              createdAt:new Date().toISOString(),
-              createdBy:currentUser.uid
-            });
-          } catch (writeErr) {
-            try { await deleteUser(credential.user); } catch (_) {}
-            throw writeErr;
-          } finally {
-            try { await signOut(creatorAuth); } catch (_) {}
-          }
+      <table>
 
-          toast('User created successfully.');
-        }
+        <thead>
+          <tr>
+            <th>Store</th>
+            <th>Category</th>
+            <th>Items</th>
+            ${admin ? "<th>Submitted By</th>" : ""}
+            <th>Submission Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
 
-        closeUserModal();
+        <tbody>${rows}</tbody>
 
-      } catch (err) {
-        setMessage('userFormMessage', firebaseError(err), 'error');
-      } finally {
-        setBusy(btn,false);
-      }
-    }
+      </table>
 
-    async function resetUserPassword(uid) {
-      const u = usersCache[uid];
+    </div>
 
-      if (!u?.email) {
-        return toast('This user has no email address.', 'error');
-      }
+  `;
 
-      if (!confirm('Send a password reset link to ' + u.email + '?')) return;
+}
 
-      try {
-        await sendPasswordResetEmail(auth, u.email);
-        toast('Password reset email sent to ' + u.email + '.');
-      } catch (err) {
-        toast(firebaseError(err), 'error');
-      }
-    }
 
-    async function toggleUser(uid) {
-      const u = usersCache[uid];
-      if (!u) return;
+function renderMine() {
 
-      if (uid === currentUser.uid) {
-        return toast('You cannot deactivate your own admin account.', 'error');
-      }
+  if (!currentUser) return;
 
-      const next = !(u.active === true && u.deleted !== true);
+  renderTable(
+    submissionsCache.filter(
+      r=>r.ownerUid===currentUser.uid
+    ),
+    $("mineTable")
+  );
 
-      if (!confirm((next ? 'Activate ' : 'Deactivate ') + (u.fullName || u.email) + '?')) {
-        return;
-      }
+}
 
-      try {
-        await update(ref(db,'users/' + uid), {
-          active:next,
-          deleted:false,
-          updatedAt:new Date().toISOString()
-        });
-        toast(next ? 'User activated.' : 'User deactivated.');
-      } catch (err) {
-        toast(firebaseError(err), 'error');
-      }
-    }
 
-    async function softDeleteUser(uid) {
-      const u = usersCache[uid];
-      if (!u) return;
+function renderAll() {
 
-      if (uid === currentUser.uid) {
-        return toast('You cannot remove your own admin account.', 'error');
-      }
+  if (!isAdmin()) return;
 
-      if (!confirm('Remove portal access for ' + (u.fullName || u.email) + '? This will deactivate the profile.')) {
-        return;
-      }
+  const query=clean(
+    $("searchSubmissions").value
+  ).toLowerCase();
 
-      try {
-        await update(ref(db,'users/' + uid), {
-          active:false,
-          deleted:true,
-          updatedAt:new Date().toISOString()
-        });
-        toast('User removed from portal access.');
-      } catch (err) {
-        toast(firebaseError(err), 'error');
-      }
-    }
+  const records=submissionsCache.filter(r=>
 
-    function exportSubmissionsCsv() {
-      if (!isAdmin()) return;
+    [
+      r.storeCode,
+      r.storeName,
+      r.category,
+      r.submittedBy,
+      r.submittedByEmail,
+      r.area
+    ].join(" ").toLowerCase().includes(query)
 
-      const rows = [[
-        'Submitted At','Submitted By','Email','Role','Area',
-        'Store Code','Store Name','Category','Barcode',
-        'Description','Qty','Expiry Date','Remarks'
-      ]];
+  );
 
-      submissionsCache.forEach(s => (s.items || []).forEach(i => rows.push([
+  renderTable(records,$("allTable"),true);
+
+}
+
+
+$("searchSubmissions").addEventListener(
+  "input",
+  renderAll
+);
+
+
+/* =========================================
+   DOWNLOAD CSV
+========================================= */
+
+$("exportCsv").addEventListener("click",()=>{
+
+  if (!isAdmin()) return;
+
+  const rows=[[
+    "Date",
+    "Submitted By",
+    "Email",
+    "Role",
+    "Area",
+    "Store Code",
+    "Store Name",
+    "Category",
+    "Barcode",
+    "Description",
+    "Qty",
+    "Expiry Date",
+    "Remarks"
+  ]];
+
+  submissionsCache.forEach(s=>{
+
+    (s.items || []).forEach(item=>{
+
+      rows.push([
+
         s.createdAt,
         s.submittedBy,
         s.submittedByEmail,
@@ -1262,156 +1619,397 @@
         s.storeCode,
         s.storeName,
         s.category,
-        i.barcode,
-        i.description,
-        i.qty,
-        i.expiryDate,
+        item.barcode,
+        item.description,
+        item.qty,
+        item.expiryDate,
         s.remarks
-      ])));
 
-      const csv = rows.map(r =>
-        r.map(v => '"' + String(v ?? '').replace(/"/g,'""') + '"').join(',')
-      ).join('\r\n');
+      ]);
 
-      const blob = new Blob(['\ufeff' + csv], {type:'text/csv;charset=utf-8;'});
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'SASCO_Palm_Submissions_' + new Date().toISOString().slice(0,10) + '.csv';
-      a.click();
-      URL.revokeObjectURL(url);
+    });
+
+  });
+
+  const csv=rows.map(row=>
+
+    row.map(value=>
+      '"' + String(value ?? "").replace(/"/g,'""') + '"'
+    ).join(",")
+
+  ).join("\r\n");
+
+  const blob=new Blob(
+    ["\ufeff"+csv],
+    {type:"text/csv;charset=utf-8"}
+  );
+
+  const url=URL.createObjectURL(blob);
+
+  const a=document.createElement("a");
+
+  a.href=url;
+
+  a.download="SASCO_Expiry_Submissions.csv";
+
+  a.click();
+
+  URL.revokeObjectURL(url);
+
+});
+
+
+/* =========================================
+   USER MANAGEMENT
+========================================= */
+
+$("newUserButton").addEventListener("click",()=>{
+
+  if (!isAdmin()) return;
+
+  $("userForm").reset();
+
+  message("userMessage","");
+
+  $("userModal").classList.remove("hidden");
+
+});
+
+
+$("cancelUser").addEventListener("click",()=>{
+
+  $("userModal").classList.add("hidden");
+
+});
+
+
+$("userForm").addEventListener("submit",async e=>{
+
+  e.preventDefault();
+
+  if (!isAdmin()) return;
+
+  const fullName=clean($("newFullName").value);
+
+  const username=clean($("newUsername").value);
+
+  const email=clean($("newEmail").value).toLowerCase();
+
+  const password=$("newPassword").value;
+
+  const role=$("newRole").value;
+
+  const area=clean($("newArea").value);
+
+  const storeCode=clean($("newStoreCode").value);
+
+  const storeName=clean($("newStoreName").value);
+
+  if (password.length<6) {
+
+    message(
+      "userMessage",
+      "Password must be at least 6 characters.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if (role==="Store" && !storeCode) {
+
+    message(
+      "userMessage",
+      "Store Code is required for Store users.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  setBusy($("saveUser"),true,"Creating user...");
+
+  try {
+
+    // Secondary Auth keeps the current Admin signed in.
+    if (!creatorApp) {
+
+      creatorApp=initializeApp(
+        firebaseConfig,
+        "SASCOUserCreator"
+      );
+
+      creatorAuth=getAuth(creatorApp);
+
     }
 
-    function firebaseError(err) {
-      const code = err?.code || '';
-      const friendly = {
-        'auth/invalid-credential':'Incorrect email or password.',
-        'auth/user-not-found':'No account exists with this email.',
-        'auth/wrong-password':'Incorrect email or password.',
-        'auth/email-already-in-use':'This email is already registered.',
-        'auth/weak-password':'Password must be at least 6 characters.',
-        'auth/invalid-email':'Please enter a valid email address.',
-        'auth/too-many-requests':'Too many attempts. Try again later.',
-        'auth/network-request-failed':'Network error. Check your internet connection.',
-        'PERMISSION_DENIED':'Firebase denied this action. Check the Realtime Database security rules.'
+    const credential=await createUserWithEmailAndPassword(
+      creatorAuth,
+      email,
+      password
+    );
+
+    const newUid=credential.user.uid;
+
+    try {
+
+      await set(ref(db,"users/"+newUid),{
+
+        email,
+
+        fullName,
+
+        username,
+
+        role,
+
+        area,
+
+        storeCode,
+
+        storeName,
+
+        active:true,
+
+        deleted:false,
+
+        createdAt:new Date().toISOString(),
+
+        createdBy:currentUser.uid
+
+      });
+
+      await sendEmailVerification(credential.user);
+
+      message(
+        "userMessage",
+        "Account created successfully. Verification email sent.",
+        "ok"
+      );
+
+      $("userForm").reset();
+
+      setTimeout(()=>
+        $("userModal").classList.add("hidden"),1500
+      );
+
+    } catch(writeError) {
+
+      try {
+        await deleteUser(credential.user);
+      } catch(deleteError) {
+        console.error(deleteError);
+      }
+
+      throw writeError;
+
+    } finally {
+
+      try {
+        await signOut(creatorAuth);
+      } catch(error) {}
+
+    }
+
+  } catch(error) {
+
+    message("userMessage",friendly(error),"error");
+
+  } finally {
+
+    setBusy($("saveUser"),false);
+
+  }
+
+});
+
+
+/* =========================================
+   DISPLAY USERS
+========================================= */
+
+function renderUsers() {
+
+  if (!isAdmin()) return;
+
+  const query=clean(
+    $("searchUsers").value
+  ).toLowerCase();
+
+  const list=Object.entries(usersCache)
+
+    .map(([uid,user])=>({...user,uid}))
+
+    .filter(user=>
+
+      [
+        user.fullName,
+        user.username,
+        user.email,
+        user.role,
+        user.area,
+        user.storeCode
+      ].join(" ").toLowerCase().includes(query)
+
+    );
+
+  if (!list.length) {
+
+    $("usersTable").innerHTML=
+      '<div class="empty">No users found.</div>';
+
+    return;
+
+  }
+
+  const rows=list.map(user=>`
+
+    <tr>
+
+      <td>
+        <b>${safe(user.fullName)}</b>
+        <br>${safe(user.username)}
+      </td>
+
+      <td>${safe(user.email)}</td>
+
+      <td>${safe(user.role)}</td>
+
+      <td>
+        ${safe(user.area)}
+        <br>${safe(user.storeCode)}
+      </td>
+
+      <td>
+        <span class="badge ${user.active ? "" : "inactive"}">
+          ${user.active ? "Active" : "Inactive"}
+        </span>
+      </td>
+
+      <td>
+        <div class="actions">
+
+          <button class="secondary"
+            data-toggle="${safe(user.uid)}">
+            ${user.active ? "Deactivate" : "Activate"}
+          </button>
+
+          <button class="secondary"
+            data-reset="${safe(user.email)}">
+            Reset Password
+          </button>
+
+        </div>
+      </td>
+
+    </tr>
+
+  `).join("");
+
+  $("usersTable").innerHTML=`
+
+    <div class="table-wrap">
+
+      <table>
+
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Area / Store</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>${rows}</tbody>
+
+      </table>
+
+    </div>
+
+  `;
+
+  $("usersTable").querySelectorAll("[data-toggle]")
+    .forEach(button=>{
+
+      button.onclick=async()=>{
+
+        const uid=button.dataset.toggle;
+
+        if (uid===currentUser.uid) {
+          alert("You cannot deactivate your own account.");
+          return;
+        }
+
+        const user=usersCache[uid];
+
+        if (!user) return;
+
+        try {
+
+          await update(ref(db,"users/"+uid),{
+
+            active:!user.active,
+
+            updatedAt:new Date().toISOString()
+
+          });
+
+        } catch(error) {
+
+          alert(friendly(error));
+
+        }
+
       };
-      return friendly[code] || err?.message || 'An unexpected error occurred.';
-    }
 
-    // Login
-    $('loginForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      setMessage('loginMessage','');
-
-      const email = clean($('loginEmail').value).toLowerCase();
-      const password = $('loginPassword').value;
-      const btn = $('loginButton');
-
-      setBusy(btn,true,'Signing in…');
-
-      try {
-        await signInWithEmailAndPassword(auth,email,password);
-      } catch (err) {
-        setMessage('loginMessage',firebaseError(err),'error');
-      } finally {
-        setBusy(btn,false);
-      }
     });
 
-    // Forgot password
-    $('forgotPassword').addEventListener('click', async () => {
-      const email = clean($('loginEmail').value).toLowerCase();
 
-      if (!email) {
-        return setMessage('loginMessage','Enter your email address first.','error');
-      }
+  $("usersTable").querySelectorAll("[data-reset]")
+    .forEach(button=>{
 
-      try {
-        await sendPasswordResetEmail(auth,email);
-        setMessage('loginMessage','Password reset link sent. Check your email.','ok');
-      } catch (err) {
-        setMessage('loginMessage',firebaseError(err),'error');
-      }
+      button.onclick=async()=>{
+
+        const email=button.dataset.reset;
+
+        if (!confirm(
+          "Send password reset email to "+email+"?"
+        )) return;
+
+        try {
+
+          await sendPasswordResetEmail(auth,email);
+
+          alert("Password reset email sent.");
+
+        } catch(error) {
+
+          alert(friendly(error));
+
+        }
+
+      };
+
     });
 
-    // Logout
-    $('logoutButton').addEventListener('click', async () => {
-      await stopListeners();
-      await signOut(auth);
-      currentProfile = null;
-      currentUser = null;
-      showView(false);
-      setMessage('loginMessage','You have signed out.','ok');
-    });
+}
 
-    // Tab navigation
-    $('tabs').addEventListener('click', e => {
-      const b = e.target.closest('[data-tab]');
-      if (b && !b.classList.contains('hidden')) {
-        showTab(b.dataset.tab);
-      }
-    });
 
-    $('addItemButton').addEventListener('click', () => addItemRow());
-    $('submissionForm').addEventListener('submit', saveSubmission);
+$("searchUsers").addEventListener(
+  "input",
+  renderUsers
+);
 
-    $('refreshMine').addEventListener('click', () => {
-      get(ref(db,'submissions/' + currentUser.uid))
-        .then(s => {
-          const val = s.val() || {};
-          submissionsCache = submissionsCache
-            .filter(x => x.ownerUid !== currentUser.uid)
-            .concat(Object.entries(val).map(([id,r]) => ({
-              ...r,
-              id,
-              ownerUid:currentUser.uid
-            })));
-          renderMine();
-          updateStats();
-        })
-        .catch(e => toast(firebaseError(e),'error'));
-    });
 
-    $('submissionSearch').addEventListener('input', renderAll);
-    $('exportCsv').addEventListener('click', exportSubmissionsCsv);
-    $('addUserButton').addEventListener('click', () => openUserModal());
-    $('cancelUserModal').addEventListener('click', closeUserModal);
-    $('userForm').addEventListener('submit', saveUser);
-    $('userSearch').addEventListener('input', renderUsers);
-    $('userStatusFilter').addEventListener('change', renderUsers);
-    $('closeDetails').addEventListener('click', () => $('detailModal').classList.add('hidden'));
+/* =========================================
+   END OF APPLICATION
+========================================= */
 
-    $('detailModal').addEventListener('click', e => {
-      if (e.target === $('detailModal')) $('detailModal').classList.add('hidden');
-    });
-
-    $('userModal').addEventListener('click', e => {
-      if (e.target === $('userModal')) closeUserModal();
-    });
-
-    $('submissionForm').addEventListener('reset', () => {
-      setTimeout(() => {
-        $('itemRows').innerHTML = '';
-        addItemRow();
-      },0);
-    });
-
-    // Initial item row
-    addItemRow();
-
-    // Restore authentication session
-    onAuthStateChanged(auth, async user => {
-      if (!user) {
-        await stopListeners();
-        currentUser = null;
-        currentProfile = null;
-        showView(false);
-        return;
-      }
-
-      showView(false);
-      await enterPortal(user);
-    });
-  </script>
+</script>
 </body>
 </html>
