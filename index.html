@@ -616,9 +616,9 @@
         <div>System</div>
       </div>
     </div>
-    <p class="tagline">Sign in to continue</p>
+    <p class="tagline">Sign in with your Firebase email and password</p>
     <div class="field">
-      <label>Email address (Firebase login)</label>
+      <label>Email address</label>
       <input type="email" id="loginUser" placeholder="name@company.com" autocomplete="username" required>
     </div>
     <div class="field">
@@ -1373,7 +1373,7 @@
             </div>
           </div>
           <div class="hint">
-            Import the Store Master first, then import Staff. Existing Emp IDs are skipped as duplicates.
+            Import the Store Master first, then import Staff. Store rows are matched by Store Code and updated when imported again; new codes are added. Existing Emp IDs are skipped as duplicates. Area Manager assignments are taken from the Store Master, so each Area Manager can only access stores assigned to their own name.
             Check mobile numbers in the source file: values already converted to scientific notation by Excel may have lost digits.
           </div>
         </div>
@@ -1446,6 +1446,7 @@
    Realtime Database and Storage. The original staff-management
    interface below remains intact and calls this adapter.
    ============================================================ */
+console.info("SASCO Staff Management build: 2027-01-02-import-fix");
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCv_iHNW8KtSkoiAQI7cffV6YvIdoEg9Jg",
   authDomain: "health-card-2.firebaseapp.com",
@@ -1650,25 +1651,60 @@ let FIREBASE_READY = (async function(){
   function profileAreaKey(){
     return activeProfile ? (activeProfile.areaKey || slug(profileAreaName())) : "";
   }
+  function storeAreaKey_(store){
+    return slug(store && (store.areaManager || store.areaKey) || "Unassigned");
+  }
   async function readStores(){
-    const snap = await get(ref(db,"stores"));
-    const raw = snap.val() || {};
-    return Object.entries(raw).map(([key,s],i)=>({...s, dbKey:key, rowIndex:s.rowIndex || i+2}));
+    const role = getRole();
+    let raw = {};
+    if(role === "Area Manager"){
+      // The Area Manager reads one branch only; Realtime Database Rules enforce this too.
+      const key = profileAreaKey();
+      const snap = await get(ref(db,"storesByArea/"+key));
+      raw = snap.val() || {};
+      return Object.entries(raw).map(([dbKey,s],i)=>({...s,dbKey,areaKey:key,rowIndex:s.rowIndex || i+2}));
+    }
+    const snap = await get(ref(db,"storesByArea"));
+    raw = snap.val() || {};
+    let list = [];
+    Object.entries(raw).forEach(([areaKey,items])=>{
+      Object.entries(items || {}).forEach(([dbKey,s],i)=>{
+        list.push({...s,dbKey,areaKey:s.areaKey || areaKey,rowIndex:s.rowIndex || i+2});
+      });
+    });
+    // Migrate stores left in the previous /stores node, if any. Only Admin can read that legacy node.
+    if(role === "Admin" && list.length === 0){
+      const legacySnap = await get(ref(db,"stores"));
+      const legacy = legacySnap.val() || {};
+      if(Object.keys(legacy).length){
+        const migration = {};
+        Object.entries(legacy).forEach(([key,store],i)=>{
+          const areaKey = storeAreaKey_(store);
+          const data = {...store,areaKey,rowIndex:store.rowIndex || i+2};
+          migration["storesByArea/"+areaKey+"/"+key] = data;
+          migration["stores/"+key] = null;
+          list.push({...data,dbKey:key,areaKey});
+        });
+        await update(ref(db),migration);
+      }
+    }
+    return list.sort((a,b)=>String(a.code || "").localeCompare(String(b.code || ""),undefined,{numeric:true}));
   }
   async function getStoresForUser(){
     const role = getRole();
     const stores = await readStores();
     if(role === "Area Manager"){
-      const me = lower(profileAreaName());
-      return stores.filter(s=>lower(s.areaManager)===me);
+      const myKey = profileAreaKey();
+      return stores.filter(s=>(s.areaKey || storeAreaKey_(s))===myKey);
     }
     return stores;
   }
-  async function lookupStore(storeName){
+  async function lookupStore(storeNameOrCode){
     const stores = await readStores();
-    return stores.find(s=>lower(s.storeName)===lower(storeName)) || null;
+    const needle = lower(storeNameOrCode);
+    return stores.find(s=>lower(s.storeName)===needle || lower(s.code)===needle) || null;
   }
-  async function ensureProfile(user){
+    async function ensureProfile(user){
     await user.reload();
     const email = lower(user.email);
     const snap = await get(ref(db,"users/"+user.uid));
@@ -1686,6 +1722,8 @@ let FIREBASE_READY = (async function(){
       try{ await authSdk.sendEmailVerification(user); }catch(e){}
       throw new Error("Your Admin email is not verified yet. Check Inbox/Spam for the verification message, or ask the Firebase project owner to verify the account in Firebase Authentication. Then sign in again.");
     }
+    // Refresh the ID token so the database rules receive the latest email_verified claim.
+    await user.getIdToken(true);
     const isMubashir = email==="mubashirulhaq270@gmail.com";
     const p={
       email:email,
@@ -1872,14 +1910,17 @@ let FIREBASE_READY = (async function(){
     const result={successCount:0,failCount:0,errors:[]};
     const pending={};
     for(let i=0;i<(records||[]).length;i++){
-      const raw={...(records[i]||{})};
+      let raw={...(records[i]||{})};
       try{
         raw.empId=clean(raw.empId);
         raw.storeName=clean(raw.storeName);
-        if(!raw.storeName) throw new Error("Store Name is required");
+        if(!raw.storeName && !clean(raw.storeCode)) throw new Error("Store Name or Store Code is required");
         if(!raw.empId) throw new Error("Emp ID is required");
-        const store=stores.find(s=>lower(s.storeName)===lower(raw.storeName));
-        if(!store) throw new Error('Store "'+raw.storeName+'" not found in the store master. Import stores first.');
+        const storeCodeInput=clean(raw.storeCode);
+        const store=(storeCodeInput ? stores.find(s=>clean(s.code)===storeCodeInput) : null) ||
+          stores.find(s=>lower(s.storeName)===lower(raw.storeName));
+        if(!store) throw new Error('Store Code '+(storeCodeInput || '(blank)')+' / Store Name "'+raw.storeName+'" was not found in the Store Master. Add or update this store first, then re-import the skipped employee.');
+        raw.storeName=store.storeName;
         const idKey=lower(raw.empId);
         if(existing.has(idKey)) throw new Error("Emp ID already exists: "+raw.empId);
         if(batch.has(idKey)) throw new Error("Duplicate Emp ID in this import: "+raw.empId);
@@ -1895,7 +1936,7 @@ let FIREBASE_READY = (async function(){
         raw.medicalDate=dateISO(raw.medicalDate);
         raw.joiningDate=dateISO(raw.joiningDate);
         raw.lastWorkingDate=dateISO(raw.lastWorkingDate);
-        raw=computeStatuses(raw);
+        raw = computeStatuses(raw);
         // Imported legacy rows are preserved; strict form validation applies to new records.
         const areaKey=slug(raw.areaManager || "Unassigned");
         const empKey=dbKey(raw.empId);
@@ -2222,6 +2263,38 @@ let FIREBASE_READY = (async function(){
     requireRole(["Admin"]);
     return await readStores();
   }
+  async function appendStoreStaffSync_(patch, existing, nextStore, staffCache){
+    if(!existing) return;
+    const oldAreaKey = existing.areaKey || storeAreaKey_(existing);
+    const newAreaKey = nextStore.areaKey || storeAreaKey_(nextStore);
+    const identityChanged = clean(existing.code)!==clean(nextStore.code) ||
+      lower(existing.storeName)!==lower(nextStore.storeName) || oldAreaKey!==newAreaKey;
+    if(!identityChanged) return;
+    if(!staffCache[oldAreaKey]){
+      const snap = await get(ref(db,"staffByArea/"+oldAreaKey));
+      staffCache[oldAreaKey] = snap.val() || {};
+    }
+    Object.entries(staffCache[oldAreaKey]).forEach(([empKey,staff])=>{
+      if(!staff) return;
+      const sameCode = clean(staff.storeCode) && clean(staff.storeCode)===clean(existing.code);
+      const sameName = lower(staff.storeName)===lower(existing.storeName);
+      if(!sameCode && !sameName) return;
+      const moved = {...staff,
+        storeCode:nextStore.code,
+        storeName:nextStore.storeName,
+        areaManager:nextStore.areaManager,
+        areaKey:newAreaKey,
+        updatedBy:(activeProfile && (activeProfile.username || activeProfile.fullName)) || "Admin",
+        updatedDate:new Date().toISOString()
+      };
+      if(oldAreaKey!==newAreaKey){
+        patch["staffByArea/"+oldAreaKey+"/"+empKey] = null;
+        patch["staffByArea/"+newAreaKey+"/"+empKey] = moved;
+      }else{
+        patch["staffByArea/"+newAreaKey+"/"+empKey] = moved;
+      }
+    });
+  }
   async function addStore(record){
     requireRole(["Admin"]);
     record=record||{};
@@ -2231,8 +2304,9 @@ let FIREBASE_READY = (async function(){
     if(stores.some(s=>lower(s.storeName)===lower(record.storeName))) throw new Error("A store with this name already exists.");
     const key=dbKey(record.code || record.storeName);
     if(stores.some(s=>s.dbKey===key)) throw new Error("Store code/key already exists.");
-    const data={code:clean(record.code),operationManager:clean(record.operationManager),areaManager:clean(record.areaManager),storeName:clean(record.storeName),rowIndex:nextRow(),createdAt:new Date().toISOString()};
-    await set(ref(db,"stores/"+key),data);
+    const areaKey=slug(record.areaManager);
+    const data={code:clean(record.code),operationManager:clean(record.operationManager),areaManager:clean(record.areaManager),areaKey,storeName:clean(record.storeName),location:clean(record.location),region:clean(record.region),storeType:clean(record.storeType),rowIndex:nextRow(),createdAt:new Date().toISOString()};
+    await set(ref(db,"storesByArea/"+areaKey+"/"+key),data);
     return {success:true,message:"Store added successfully."};
   }
   async function updateStore(record){
@@ -2243,15 +2317,21 @@ let FIREBASE_READY = (async function(){
     if(!existing) throw new Error("Store record not found. Refresh the page.");
     if(!clean(record.storeName)||!clean(record.areaManager)) throw new Error("Store Name and Area Manager are required.");
     if(stores.some(s=>s.dbKey!==existing.dbKey && lower(s.storeName)===lower(record.storeName))) throw new Error("A store with this name already exists.");
+    const oldAreaKey=existing.areaKey || storeAreaKey_(existing);
+    const newAreaKey=slug(record.areaManager);
     const newKey=dbKey(record.code || record.storeName);
-    const data={...existing,code:clean(record.code),operationManager:clean(record.operationManager),areaManager:clean(record.areaManager),storeName:clean(record.storeName),updatedAt:new Date().toISOString()};
+    const data={...existing,code:clean(record.code),operationManager:clean(record.operationManager),areaManager:clean(record.areaManager),areaKey:newAreaKey,storeName:clean(record.storeName),updatedAt:new Date().toISOString()};
     delete data.dbKey;
-    if(newKey!==existing.dbKey){
-      const patch={};patch["stores/"+existing.dbKey]=null;patch["stores/"+newKey]=data;await update(ref(db),patch);
-    }else await set(ref(db,"stores/"+existing.dbKey),data);
-    return {success:true,message:"Store updated successfully."};
+    const patch={};
+    if(oldAreaKey!==newAreaKey || newKey!==existing.dbKey){
+      patch["storesByArea/"+oldAreaKey+"/"+existing.dbKey]=null;
+    }
+    patch["storesByArea/"+newAreaKey+"/"+newKey]=data;
+    await appendStoreStaffSync_(patch,existing,data,{});
+    await update(ref(db),patch);
+    return {success:true,message:"Store updated successfully. Staff were reassigned if the Area Manager changed."};
   }
-  async function getAllLoginsAdmin(){
+    async function getAllLoginsAdmin(){
     requireRole(["Admin"]);
     const snap=await get(ref(db,"users"));
     const raw=snap.val()||{};
@@ -2340,31 +2420,66 @@ let FIREBASE_READY = (async function(){
     requireRole(["Admin"]);
     const patch={};
     const existing=await readStores();
-    const existingNames=new Set(existing.map(s=>lower(s.storeName)));
-    const errs=[];
-    let count=0;
+    const byCode=new Map(existing.filter(s=>clean(s.code)).map(s=>[clean(s.code),s]));
+    const byName=new Map(existing.map(s=>[lower(s.storeName),s]));
+    const seen=new Set();
+    const errors=[];
+    const staffCache={};
+    let added=0, updated=0;
     (records||[]).forEach((s,i)=>{
       const storeName=clean(s.storeName);
       const areaManager=clean(s.areaManager);
-      if(!storeName||!areaManager){errs.push({row:i+1,message:"Store Name and Area Manager are required."});return;}
-      if(existingNames.has(lower(storeName))){errs.push({row:i+1,message:"Store already exists: "+storeName});return;}
-      const key=dbKey(s.code||storeName);
-      if(patch["stores/"+key]){errs.push({row:i+1,message:"Duplicate store code in import: "+s.code});return;}
-      patch["stores/"+key]={
-        code:clean(s.code),
+      const code=clean(s.code);
+      if(!storeName || !areaManager){
+        errors.push({row:i+1,message:"Store Name and Area Manager are required."});
+        return;
+      }
+      const signature=code ? "code:"+code : "name:"+lower(storeName);
+      if(seen.has(signature)){
+        errors.push({row:i+1,message:"Duplicate Store Code/Name in this import: "+(code||storeName)});
+        return;
+      }
+      seen.add(signature);
+      const prior=(code && byCode.get(code)) || byName.get(lower(storeName)) || null;
+      const oldAreaKey=prior ? (prior.areaKey || storeAreaKey_(prior)) : "";
+      const areaKey=slug(areaManager);
+      const key=dbKey(code || storeName);
+      const data={
+        code,
         operationManager:clean(s.operationManager),
-        areaManager,storeName,rowIndex:nextRow(),
-        location:clean(s.location),region:clean(s.region),storeType:clean(s.storeType),
-        createdAt:new Date().toISOString()
+        areaManager,
+        areaKey,
+        location:clean(s.location),
+        region:clean(s.region),
+        storeType:clean(s.storeType),
+        storeName,
+        rowIndex:prior ? prior.rowIndex : nextRow(),
+        createdAt:prior ? (prior.createdAt || new Date().toISOString()) : new Date().toISOString(),
+        updatedAt:prior ? new Date().toISOString() : ""
       };
-      existingNames.add(lower(storeName));count++;
+      if(prior){
+        if(oldAreaKey!==areaKey || prior.dbKey!==key){
+          patch["storesByArea/"+oldAreaKey+"/"+prior.dbKey]=null;
+        }
+        // Keep employee rows attached to the store if its code/name/Area Manager changes.
+        appendStoreStaffSync_(patch,prior,data,staffCache);
+        updated++;
+      }else{
+        added++;
+      }
+      patch["storesByArea/"+areaKey+"/"+key]=data;
+      if(code) byCode.set(code,{...data,dbKey:key});
+      byName.set(lower(storeName),{...data,dbKey:key});
     });
     const entries=Object.entries(patch);
-    for(let i=0;i<entries.length;i+=75){
-      const part={};entries.slice(i,i+75).forEach(([k,v])=>part[k]=v);await update(ref(db),part);
+    for(let i=0;i<entries.length;i+=60){
+      const part={};
+      entries.slice(i,i+60).forEach(([path,value])=>part[path]=value);
+      await update(ref(db),part);
     }
-    return {successCount:count,failCount:errs.length,errors:errs};
+    return {successCount:added+updated,addedCount:added,updatedCount:updated,failCount:errors.length,errors};
   }
+
 
   const api={
     async login(email,password){
@@ -4374,7 +4489,19 @@ function importFirebaseStores(){
       let records=[];
       if(text.split(/\r?\n/).some(line=>line.trim().startsWith('|'))){
         const lines=text.split(/\r?\n/).filter(line=>line.trim().startsWith('|'));
-        const parsePipe=line=>line.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());
+        const parsePipe=line=>{
+          let text=line.trim();
+          if(text.startsWith('|')) text=text.slice(1);
+          if(text.endsWith('|')) text=text.slice(0,-1);
+          const cells=[]; let value='';
+          for(let i=0;i<text.length;i++){
+            if(text[i]==='\\' && text[i+1]==='|'){value+='|';i++;}
+            else if(text[i]==='|'){cells.push(value.trim());value='';}
+            else value+=text[i];
+          }
+          cells.push(value.trim());
+          return cells;
+        };
         const headers=parsePipe(lines[0]).map(headerNorm_);
         for(let i=1;i<lines.length;i++){
           const cells=parsePipe(lines[i]);
@@ -4420,7 +4547,7 @@ function importFirebaseStores(){
       msg.textContent='Importing '+records.length+' stores into Firebase...';
       const ctx=await FIREBASE_READY;
       const result=await ctx.importStores(records);
-      msg.textContent=result.successCount+' stores imported. '+result.failCount+' skipped.';
+      msg.textContent=result.addedCount+' new stores added; '+result.updatedCount+' existing stores updated; '+result.failCount+' skipped.';
       if(result.errors.length){
         msg.textContent+='\nFirst issues: '+result.errors.slice(0,5).map(e=>'Row '+e.row+': '+e.message).join(' | ');
       }
@@ -4529,6 +4656,7 @@ function importFirebaseStaff(){
       if(result.errors.length){
         msg.textContent+='\nFirst issues: '+result.errors.slice(0,12).map(e=>'Row '+e.row+' (Emp ID '+e.empId+'): '+e.message).join(' | ');
       }
+      msg.textContent+='\nUnknown Store Codes are skipped; add those stores to the Store Master and re-import. Duplicate Emp IDs are skipped.';
       if(typeof loadStaff==='function') await loadStaff();
       if(typeof applyDashboardFilters==='function') applyDashboardFilters();
       input.value='';
