@@ -1446,7 +1446,7 @@
    Realtime Database and Storage. The original staff-management
    interface below remains intact and calls this adapter.
    ============================================================ */
-console.info("SASCO Staff Management build: 2027-01-02-import-fix");
+console.info("SASCO Staff Management build: 2027-01-02-date-nan-fix-v2");
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCv_iHNW8KtSkoiAQI7cffV6YvIdoEg9Jg",
   authDomain: "health-card-2.firebaseapp.com",
@@ -1547,28 +1547,54 @@ let FIREBASE_READY = (async function(){
   }
   function dateISO(value){
     if(value === null || value === undefined || value === "") return "";
-    if(value instanceof Date && !isNaN(value.getTime())) return value.toISOString().slice(0,10);
+    if(value instanceof Date){
+      if(!Number.isFinite(value.getTime())) return "";
+      const y=value.getFullYear();
+      if(y<1900 || y>9999) return "";
+      return String(y).padStart(4,"0")+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0");
+    }
     const s = clean(value);
     if(!s) return "";
-    if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+    // Strict ISO date handling. Reject impossible dates and years with more than 4 digits
+    // (the source file contains values such as 20247-01-28 and 20028-09-29).
+    const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+    if(iso){
+      const y=Number(iso[1]), mo=Number(iso[2]), day=Number(iso[3]);
+      const dt=new Date(Date.UTC(y,mo-1,day));
+      if(y>=1900 && y<=9999 && dt.getUTCFullYear()===y && dt.getUTCMonth()===mo-1 && dt.getUTCDate()===day){
+        return String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+      }
+      return "";
+    }
+    // An overlong year must not fall through to JavaScript's extended-year date parser.
+    if(/^\d{5,}-\d{1,2}-\d{1,2}/.test(s)) return "";
     // Imported Saudi date values are commonly dd-MM-yyyy or dd-MM-yy.
     const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/);
     if(m){
-      const d = Number(m[1]), mo = Number(m[2]);
-      let y = Number(m[3]); if(y < 100) y += 2000;
-      const dt = new Date(Date.UTC(y,mo-1,d));
-      if(dt.getUTCFullYear()===y && dt.getUTCMonth()===mo-1 && dt.getUTCDate()===d)
-        return dt.toISOString().slice(0,10);
+      const day=Number(m[1]), mo=Number(m[2]);
+      let y=Number(m[3]); if(y<100) y+=2000;
+      const dt=new Date(Date.UTC(y,mo-1,day));
+      if(y>=1900 && y<=9999 && dt.getUTCFullYear()===y && dt.getUTCMonth()===mo-1 && dt.getUTCDate()===day){
+        return String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+      }
+      return "";
     }
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? "" : d.toISOString().slice(0,10);
+    // Support other ordinary date strings, but reject years outside the normal 4-digit range.
+    const parsed=new Date(s);
+    if(!Number.isFinite(parsed.getTime())) return "";
+    const y=parsed.getFullYear();
+    if(y<1900 || y>9999) return "";
+    return String(y).padStart(4,"0")+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0");
   }
   function daysLeft(date){
-    const iso = dateISO(date); if(!iso) return "";
-    const [y,m,d] = iso.split("-").map(Number);
-    const t = new Date(y,m-1,d);
-    const now = new Date(); now.setHours(0,0,0,0);
-    return Math.round((t.getTime()-now.getTime())/86400000);
+    const iso=dateISO(date); if(!iso) return "";
+    const parts=iso.split("-").map(Number);
+    const y=parts[0], m=parts[1], day=parts[2];
+    const target=new Date(y,m-1,day);
+    if(!Number.isFinite(target.getTime()) || target.getFullYear()!==y || target.getMonth()!==m-1 || target.getDate()!==day) return "";
+    const now=new Date(); now.setHours(0,0,0,0);
+    const result=Math.round((target.getTime()-now.getTime())/86400000);
+    return Number.isFinite(result) ? result : "";
   }
   function statusDays(days, available){
     if(available !== "Available" || days === "") return "Not Available";
@@ -1907,7 +1933,7 @@ let FIREBASE_READY = (async function(){
     const all=await getStaffList();
     const existing=new Set(all.map(s=>lower(s.empId)));
     const batch=new Set();
-    const result={successCount:0,failCount:0,errors:[]};
+    const result={successCount:0,failCount:0,errors:[],warnings:[]};
     const pending={};
     for(let i=0;i<(records||[]).length;i++){
       let raw={...(records[i]||{})};
@@ -1929,14 +1955,35 @@ let FIREBASE_READY = (async function(){
         raw.areaManager=store.areaManager || raw.areaManager || "";
         raw.mobile=clean(raw.mobile);
         raw.altMobile=clean(raw.altMobile);
-        raw.iqamaExpiry=dateISO(raw.iqamaExpiry);
-        raw.baladiyaExpiry=dateISO(raw.baladiyaExpiry);
-        raw.certExpiry=dateISO(raw.certExpiry);
-        raw.baladiyaFollowup=dateISO(raw.baladiyaFollowup);
-        raw.medicalDate=dateISO(raw.medicalDate);
-        raw.joiningDate=dateISO(raw.joiningDate);
-        raw.lastWorkingDate=dateISO(raw.lastWorkingDate);
+        // Normalize imported dates before calculating statuses. Invalid source dates are
+        // blanked safely and recorded as warnings instead of generating NaN for Firebase.
+        const dateFields=[
+          ["iqamaExpiry","Iqama Expiry"],
+          ["baladiyaExpiry","Baladiya Expiry"],
+          ["certExpiry","Certificate Expiry"],
+          ["baladiyaFollowup","Baladiya Follow-up Date"],
+          ["medicalDate","Medical Date"],
+          ["followupI","Follow-up Date I"],
+          ["grUpdatedDate","GR Updated Date"],
+          ["joiningDate","Joining Date"],
+          ["lastWorkingDate","Last Working Date"]
+        ];
+        const dateWarnings=[];
+        dateFields.forEach(([key,label])=>{
+          const original=clean(raw[key]);
+          const normalized=dateISO(raw[key]);
+          raw[key]=normalized;
+          if(original && !normalized) dateWarnings.push(label+': invalid date "'+original+'" was left blank; please verify the source record.');
+        });
         raw = computeStatuses(raw);
+        if(dateWarnings.length){
+          raw.importWarnings=dateWarnings;
+          result.warnings.push({row:i+1,empId:raw.empId,message:dateWarnings.join("; ")});
+        }
+        // Final guard: Firebase Realtime Database rejects NaN and Infinity values.
+        Object.keys(raw).forEach(key=>{
+          if(typeof raw[key]==="number" && !Number.isFinite(raw[key])) raw[key]="";
+        });
         // Imported legacy rows are preserved; strict form validation applies to new records.
         const areaKey=slug(raw.areaManager || "Unassigned");
         const empKey=dbKey(raw.empId);
@@ -4655,6 +4702,9 @@ function importFirebaseStaff(){
       msg.textContent=result.successCount+' staff records imported. '+result.failCount+' skipped.';
       if(result.errors.length){
         msg.textContent+='\nFirst issues: '+result.errors.slice(0,12).map(e=>'Row '+e.row+' (Emp ID '+e.empId+'): '+e.message).join(' | ');
+      }
+      if(result.warnings && result.warnings.length){
+        msg.textContent+='\nDate warnings ('+result.warnings.length+'): '+result.warnings.slice(0,10).map(w=>'Row '+w.row+' (Emp ID '+w.empId+'): '+w.message).join(' | ');
       }
       msg.textContent+='\nUnknown Store Codes are skipped; add those stores to the Store Master and re-import. Duplicate Emp IDs are skipped.';
       if(typeof loadStaff==='function') await loadStaff();
